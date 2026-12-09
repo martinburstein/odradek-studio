@@ -9,7 +9,7 @@ import {readMotionConfig} from './motion-config.mjs';
 export const ARM_SERIAL='508E797BEB72EF1197387E4F8FCC3FA0';
 const probe=async fn=>{try{return {ok:true,value:await fn()};}catch(error){return {ok:false,error:error.message};}};
 const json=async(url,headers)=>{const r=await fetch(url,{headers,signal:AbortSignal.timeout(2000)});if(!r.ok)throw Error(`Service returned ${r.status}`);return r.json();};
-export function projectSync({status,ports=[],camera,magi,review,connectionPort,generation,instanceId,now=Date.now()}){
+export function projectSync({status,ports=[],camera,magi,review,connectionPort,generation,instanceId,serialConnectionId=null,now=Date.now()}){
  const plugs=[];
  const add=(id,label,ok,detail,state=ok?'connected':'blocked')=>plugs.push({id,label,connected:ok===true,state,detail});
  const working=Boolean(status.movement?.active||status.execution?.busy||status.execution?.lifecycle||status.execution?.cleanupPending);
@@ -32,7 +32,7 @@ export function projectSync({status,ports=[],camera,magi,review,connectionPort,g
  const session=status.movement?.session;
  const sessionReady=session?.mode==='serial'&&Date.parse(session.expiresAt)>now;
  add('session','MOVEMENT SESSION',sessionReady,session?`Admitted session · ${session.remaining} leg(s) remaining`:'Idle · no movement session admitted',sessionReady?'connected':session?'blocked':'idle');
- return {checkedAt:new Date(now).toISOString(),generation,instanceId,plugs,ticks,connected:serial,selectedPort:arm.length===1?arm[0].path:null,active:status.movement?.active===true,working,armed:status.armed===true,physicalMovementVerified:false,ready:plugs.every(p=>p.connected),camera:{fresh:plugs.find(p=>p.id==='camera').connected,receivedAt:camera?.value?.receivedAt??null},lastError:status.error??null};
+ return {checkedAt:new Date(now).toISOString(),generation,instanceId,serialConnectionId,plugs,ticks,connected:serial,selectedPort:arm.length===1?arm[0].path:null,active:status.movement?.active===true,working,armed:status.armed===true,physicalMovementVerified:false,ready:plugs.every(p=>p.connected),camera:{fresh:plugs.find(p=>p.id==='camera').connected,receivedAt:camera?.value?.receivedAt??null},lastError:status.error??null};
 }
 export function createSyncReader({controller,root,directory}){
  const instanceId=randomUUID();
@@ -63,6 +63,6 @@ export function createSyncReader({controller,root,directory}){
   });
   // External service delays must not age the encoder snapshot we just read.
   // Each service still has its own freshness check in the projection.
-  return projectSync({status,ports,camera,magi,review,connectionPort:controller.connectionPort,generation:controller.generation,instanceId});
+  return projectSync({status,ports,camera,magi,review,connectionPort:controller.connectionPort,generation:controller.generation,instanceId,serialConnectionId:controller.serialConnectionId});
  })().finally(()=>{pending=null;});
 }

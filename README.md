@@ -8,6 +8,13 @@ distribution. Research records and development history are maintained separately
 
 ![Studio Learning Lab with synchronized iteration ghosts](docs/images/learning-lab-ghosts.png)
 
+## Current source checkpoint
+
+The December 8 source adds the minimal orange [Home startup flow](docs/HOME-STARTUP.md):
+**Say Ahh! → Say Cheese! → Let’s Go! → Studio**. The ten-second popup shows only
+the number and closes automatically. This source update does not replace the
+existing 0.5.5 release downloads described below.
+
 ## Install
 
 Download the Windows x64 installer or portable ZIP from

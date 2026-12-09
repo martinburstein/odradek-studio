@@ -31,6 +31,12 @@ export function syncPresentation(s){
  };
 }
 
+export function homeChecklistForConnection(incoming,snapshot){
+ const keys=['motorPower','baseSecured','stationaryNoContact','workspaceClear','toolReady','cablesSlack','supervised','cameraView'];
+ if(typeof incoming?.serialConnectionId!=='string'||!incoming.serialConnectionId||incoming.serialConnectionId!==snapshot?.serialConnectionId||!keys.every(key=>incoming.confirmations?.[key]===true))return null;
+ return Object.fromEntries(keys.map(key=>[key,true]));
+}
+
 // A timed-out reader must never update a later frame or restart image decoding.
 export function decodeCameraFrame(img,blob,{Reader=globalThis.FileReader,timeoutMs=3000}={}){
  return new Promise((resolve,reject)=>{

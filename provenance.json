@@ -6,15 +6,15 @@
   "files": [
     {
       "component": "bot-crossing",
-      "path": "arm-manual/index.html",
-      "bytes": 317,
-      "sha256": "a9d18dd3d9880254020db491d8fe508b028d05eb23cc97622750ee8a13e9012f"
-    },
-    {
-      "component": "bot-crossing",
       "path": "LICENSE",
       "bytes": 1090,
       "sha256": "d3e02f957250a6b5faad51e76ea699194140c01ff80dd1a776b4ffb35d171898"
+    },
+    {
+      "component": "bot-crossing",
+      "path": "arm-manual/index.html",
+      "bytes": 317,
+      "sha256": "a9d18dd3d9880254020db491d8fe508b028d05eb23cc97622750ee8a13e9012f"
     },
     {
       "component": "bot-crossing",
@@ -199,8 +199,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "public/manual/app.js",
-      "bytes": 17862,
-      "sha256": "42a0fc7b0788de8ea85244def4b04d17d450b25e3b82497d2ef91a45d84d23c1"
+      "bytes": 17915,
+      "sha256": "21fc3ea6b4cd2f5d4b73f8ee40e300287f1de4c2192a97e87abc3d39b6117175"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -223,14 +223,44 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "public/presets/app.js",
-      "bytes": 40150,
-      "sha256": "1c3c0d50b82d9b6bfee55303213040cd224f6492698ea97c4f203fbf5f1239c1"
+      "bytes": 41372,
+      "sha256": "48760c37a4c92d775c043c1bfcf643927dc8dbb4333e7fddd0c08211e6d28d54"
+    },
+    {
+      "component": "waveshare-robotic-arm",
+      "path": "public/presets/home-model.js",
+      "bytes": 1366,
+      "sha256": "15ef5667aabc94aa8e9680384ed887103302487a185bbd561244acb77a30139b"
+    },
+    {
+      "component": "waveshare-robotic-arm",
+      "path": "public/presets/home.css",
+      "bytes": 5080,
+      "sha256": "9e3d095c7744f6fd0f39af678dd857b0b6f93af84fbb92b93c23d10e16261b8c"
+    },
+    {
+      "component": "waveshare-robotic-arm",
+      "path": "public/presets/home.js",
+      "bytes": 6786,
+      "sha256": "cef5d0ccbe8a312a51a07639e56fe40fa7ccd897cbca271116afd98107a8c519"
     },
     {
       "component": "waveshare-robotic-arm",
       "path": "public/presets/index.html",
-      "bytes": 10210,
-      "sha256": "915e20249904835f47c56d7b626c4733650861edf1a01b5e97b8035b40c39109"
+      "bytes": 10212,
+      "sha256": "fac0ae0f9370e67e2c6ef799907ac1cf588453b27d87d533b2652705e387c664"
+    },
+    {
+      "component": "waveshare-robotic-arm",
+      "path": "public/presets/loading-clock.css",
+      "bytes": 671,
+      "sha256": "8e17565baf837e9b2741429d24f21bbb317b575219f6413d9c43c058c33777d8"
+    },
+    {
+      "component": "waveshare-robotic-arm",
+      "path": "public/presets/loading-clock.js",
+      "bytes": 1427,
+      "sha256": "972f80978f22ddac72184e87df2b5b3ba98213880cb30615ac16f22e5b3e49f4"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -265,8 +295,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "public/presets/style.css",
-      "bytes": 14608,
-      "sha256": "7c6d7f56bea1c47581124144d9ff644f54c77f6d9af8c0aa33bc0a95a0cedcbe"
+      "bytes": 15083,
+      "sha256": "8423a3193e08d19a7d615b72f771060b7f432fd796db680565cc633d6cf3a11c"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -289,14 +319,14 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "public/studio/automatic/index.html",
-      "bytes": 3191,
-      "sha256": "1a00820d13394e23d533dbf0a448ebe547b7098c687ab3fb1d1471778c04d7a0"
+      "bytes": 3330,
+      "sha256": "e7753a3813421f31b1a2703c8f7d37db7c12a76d3f5f7ad2e0bd1a45ae478e81"
     },
     {
       "component": "waveshare-robotic-arm",
       "path": "public/studio/bridge.js",
-      "bytes": 285,
-      "sha256": "e3ccee206358bc5b260c970c2cb1611248fd8325a4e8dbe77328324c964c72a3"
+      "bytes": 894,
+      "sha256": "7638b0051b0409f8289dd99edea93eeda81f1e73ccc86f5da2d6079fa0934c8a"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -307,8 +337,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "public/studio/theme.css",
-      "bytes": 5038,
-      "sha256": "e426f7f4c3cd6e9711c40b92bae1afd427063b660198b6cfda4be43879a4bb49"
+      "bytes": 5542,
+      "sha256": "47eb7d2fce989ff0529f3f5740f20b51b38b1f4e3bdff38fadbbc2941470cdf4"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -319,14 +349,14 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "public/sync/app.js",
-      "bytes": 5643,
-      "sha256": "6b4883eafb26fd1e974e4d1f2cb18e9bdb38a9e936c2d5a3c173ec7389a2946e"
+      "bytes": 6684,
+      "sha256": "2de35d62b4c59432629b082c1747909a84ac9c8e3fb0d0220c924a507eaefffc"
     },
     {
       "component": "waveshare-robotic-arm",
       "path": "public/sync/client.js",
-      "bytes": 2783,
-      "sha256": "530dd09fd0e0bf8148aa5e93f624a2e6af4b0c324c44720eab20bd7c156a0565"
+      "bytes": 3285,
+      "sha256": "8b1fe85bb6a53360fda72b8057e5bc338bd7eb9fae7ff6b0cc54921502ac5ab0"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -379,8 +409,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/base-feedforward-hypothesis.mjs",
-      "bytes": 12974,
-      "sha256": "e6c696598628b66346c86f5ad892bc6bb1d262dfb82da418602309e0886638ac"
+      "bytes": 12941,
+      "sha256": "d9befbb0f29cba253b7308ce22d0240ef7942e4507aa77d4ee62380d13a91d2e"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -397,8 +427,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/controller.mjs",
-      "bytes": 23890,
-      "sha256": "334b1783f0cae454bc36f7babdab71c3da912c7989754add217a19be23d05af9"
+      "bytes": 24024,
+      "sha256": "fe1e15490ef5167c4706470ceef4e2eb44bae51e8dc448e2ae0adbe4a385807d"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -409,8 +439,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/dramatic-wave.mjs",
-      "bytes": 28691,
-      "sha256": "e0465d6226299792d25d84b32f796d90c758750ce47f83f00a393d6e7c306f31"
+      "bytes": 28694,
+      "sha256": "76c96157f64e3486068a2aa574844be68a2180dbcca5acecc8bad68c1b502a52"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -427,14 +457,14 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/dynamic-physical-program.mjs",
-      "bytes": 10704,
-      "sha256": "92d871244b941652484f201a8ac4abfb266b9971904a5fd078e896c5119c15ec"
+      "bytes": 10638,
+      "sha256": "4b5893a0bb2770811c60824c1add63d6976ec81c42c8b82c31539f4d306c4a64"
     },
     {
       "component": "waveshare-robotic-arm",
       "path": "src/elbow-feedforward-geometry.mjs",
-      "bytes": 3692,
-      "sha256": "c01df90a3eee5c5f36c6224ccc4cd9fb81ae44606f87fe3d232faf191286b958"
+      "bytes": 3608,
+      "sha256": "e809b36e168f901d437888ca2b9185a1b2df31b98eb178204e1b3727c6d2ecc2"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -463,8 +493,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/expressive-elbow-candidate.mjs",
-      "bytes": 3013,
-      "sha256": "913fc2c65a16a0cac9e212acbcac2251db2f896f76e6239d446d4df2c601e13c"
+      "bytes": 2993,
+      "sha256": "ad17ba9cb192213b0f76ae66638752f782684265500cf9ee42525b0aa5314b22"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -481,14 +511,14 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/finite-base-wave.mjs",
-      "bytes": 29820,
-      "sha256": "66783c05b5b09b01fe965d21d532071dcedf93239345c59f7c2e194e4126cd94"
+      "bytes": 29977,
+      "sha256": "952ad011db221740b6c64a2816e09522c377ca2f353ab833767d2b017e8cf339"
     },
     {
       "component": "waveshare-robotic-arm",
       "path": "src/finite-elbow-gesture.mjs",
-      "bytes": 19313,
-      "sha256": "19da534d89ff3d4a08bcb696407cf79adf6731397f778e6a7521c45b85720fab"
+      "bytes": 19288,
+      "sha256": "c7ad42339ad100593dddf472e11b8df0942d51bb834c04153a80d931758bb688"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -511,8 +541,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/hardware-bridge-admission.mjs",
-      "bytes": 6790,
-      "sha256": "7494102de1c91005550db82130ad7f3852e8374c7bbddf8d65650477cba4a21d"
+      "bytes": 6793,
+      "sha256": "6a39ba5238bb0133285a1439dd1a12f1c669910c291d58bd9afe64623454617a"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -546,6 +576,12 @@
     },
     {
       "component": "waveshare-robotic-arm",
+      "path": "src/loading-clock.mjs",
+      "bytes": 735,
+      "sha256": "ee77c39865b931c5caa04c92c87118c4b99d87eb6d135493031998d3852c958d"
+    },
+    {
+      "component": "waveshare-robotic-arm",
       "path": "src/manual-crash-recovery.mjs",
       "bytes": 6920,
       "sha256": "846ac7ca2cd027f816b7310223396787c1461c80bf5f54acd51d35e6ea69b1eb"
@@ -559,14 +595,14 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/manual-joints.mjs",
-      "bytes": 31700,
-      "sha256": "c2a94ca58c39bbb3053856f25673571668a189edc87ab45760fb115d1f6c9892"
+      "bytes": 32944,
+      "sha256": "e3c3f63601d08e3b375ea4b0820a341d343a0f4bd1af8a5fd5b3646b783cad16"
     },
     {
       "component": "waveshare-robotic-arm",
       "path": "src/manual-pose-recovery.mjs",
-      "bytes": 52985,
-      "sha256": "5d629a827a0cb85800420fc3787d57658757d032170055ff74e838ccc9f4cef0"
+      "bytes": 58898,
+      "sha256": "3fde2808207b5f32a18fa5262ad96a5bc981df8adf42c195abc02031fefedb2d"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -583,8 +619,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/motion-config.mjs",
-      "bytes": 21947,
-      "sha256": "e1cc86066ad8586a89b11563e85d7fcccda769b0b442712f837489fc22240771"
+      "bytes": 21966,
+      "sha256": "6762fcf2ac0c024e80df76ce4f8d0b719d78840290ede20c811570c869d1a5ef"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -595,8 +631,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/movement.mjs",
-      "bytes": 89558,
-      "sha256": "ff2718b909593235e743172d852bb71196d1a2c73989b740a13db343e0112c67"
+      "bytes": 89626,
+      "sha256": "818f2be6c8eaf9fd61a3e62b4f1d6c0e3c58cf4c0b93fbf6713892041d4550eb"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -607,8 +643,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/other-joint-plan.mjs",
-      "bytes": 16615,
-      "sha256": "efb32b16deea3feee32e8fa808673474b4e0230e9d61f114fb2bb2099976ab2f"
+      "bytes": 17427,
+      "sha256": "e721029f21a4f058860835d5be0765d8f55af625d98c4c5e6b52e1e3fdf45976"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -655,8 +691,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/preset-server.mjs",
-      "bytes": 6264,
-      "sha256": "aafa3619c2858d4dbbbdc90219f05d55c3f0c03540bef5d04865a51ee5a30f45"
+      "bytes": 8246,
+      "sha256": "77af08f73c5e0c6189a94a7606f57fdcd35f3b8f083e115661821e102d7024ea"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -673,8 +709,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/reference-pose-return.mjs",
-      "bytes": 20899,
-      "sha256": "d3e30a6da3762eea999877a8d5214691df89bfd33a53895dc03e33210157905c"
+      "bytes": 21059,
+      "sha256": "6eeb9bf9e8648d4ed2a951d5957eff4b086feb5e61888604771b6fc6eb5f0568"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -709,8 +745,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/server.mjs",
-      "bytes": 24966,
-      "sha256": "a52748f8b28d9a7d1ca14db0068280b49c10b392d6f27b65a3f40fb46fa0d23f"
+      "bytes": 25105,
+      "sha256": "dad44743e564f9d39daca6566748e6fc1c457811499f3611c93765237d54f8cb"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -721,8 +757,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/shoulder-clearance.mjs",
-      "bytes": 20092,
-      "sha256": "b2d91b3651587f31f0f7bdd64c076041a645fc34ff87d32892fcf0dca809d60f"
+      "bytes": 20384,
+      "sha256": "3167fa45190844c8bbd397eee52a8116c8a8f05d5f8963b51f1ba88bbce1d2d5"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -750,6 +786,18 @@
     },
     {
       "component": "waveshare-robotic-arm",
+      "path": "src/studio-setup.mjs",
+      "bytes": 9129,
+      "sha256": "3e3a6c413b77c586f3994699199621c94d64bb49b62b785c7cb5c28b8cc06eb7"
+    },
+    {
+      "component": "waveshare-robotic-arm",
+      "path": "src/stylus-loading.mjs",
+      "bytes": 3746,
+      "sha256": "e828735d60301858c80c8acf7a4b38e157c274a80ef03fcbe6fa9c4cbcec2b9e"
+    },
+    {
+      "component": "waveshare-robotic-arm",
       "path": "src/sync-usage-worker.mjs",
       "bytes": 1959,
       "sha256": "21c3e6d3f4f55953938363e5a3f0da813cfce5f20eb28dff111e9bf86182eaef"
@@ -763,8 +811,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/sync-view.mjs",
-      "bytes": 6957,
-      "sha256": "00cb3b1b505f8d5111239eefe5e515d961c8909fff49c7833ad2b327503efd4b"
+      "bytes": 7115,
+      "sha256": "8c6c9a347163404f01471add8a2abe0d3e9266e5d8038e7c862a7d18e1c38089"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -781,8 +829,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/training-envelope.mjs",
-      "bytes": 8287,
-      "sha256": "b73ce2ab334be090892d9390e1e17028881c5f45ef035dec840213e1f86ce6d8"
+      "bytes": 9719,
+      "sha256": "1c15633ec45923e219fe25d9faef626367ebfdc18361807e075121138cf33cc7"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -799,8 +847,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "src/visible-base-wave.mjs",
-      "bytes": 15541,
-      "sha256": "0bd264134a79b2177a6adb8185d74803488d896ae1a5c294e0a5388a27f83fcb"
+      "bytes": 15508,
+      "sha256": "f52ac6348b54351c7a0c90935143793ef364c21f0b4dfb8bf5ea41911a50b803"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -861,6 +909,12 @@
       "path": "test/studio-embedding.test.mjs",
       "bytes": 2655,
       "sha256": "a4d94febdfb7e5080cf756bca38d4830609529b4864488a97e15fc78cdaabaff"
+    },
+    {
+      "component": "waveshare-robotic-arm",
+      "path": "test/studio-setup.test.mjs",
+      "bytes": 10036,
+      "sha256": "519b745db9f5659a3a55e381529e888d8147f6ec2ba8fcd73bd69b3e5a437880"
     },
     {
       "component": "waveshare-robotic-arm",
@@ -943,8 +997,8 @@
     {
       "component": "waveshare-robotic-arm",
       "path": "tools/studio.mjs",
-      "bytes": 6417,
-      "sha256": "9a20bd2f7cd3626060d991b45e9f35434781d821f573a5b1c684822d8fba5cb9"
+      "bytes": 6442,
+      "sha256": "5ffa10dfecdca7adc4be8bcfd734e0033b994eddf3f992069c19b20e359b50f4"
     },
     {
       "component": "waveshare-robotic-arm",

@@ -1,7 +1,7 @@
 import catalog from '../../assets/theme/workspaces.json';
 export const WORKSPACE_TABS=catalog.tabs;
-const valid=new Set([...catalog.tabs,...catalog.tools].map(item=>item.id));
-export function mountWorkspace({root,notify,initialMode='manual'}){
+const valid=new Set([{id:'home'},...catalog.tabs,...catalog.tools].map(item=>item.id));
+export function mountWorkspace({root,notify,initialMode='home'}){
  const bridge=window.odradekWorkspace;
  if(!bridge)return; // The web/embedded replica remains a portable preview.
  const shell=document.createElement('div');shell.className='workspace-shell';
@@ -25,10 +25,11 @@ export function mountWorkspace({root,notify,initialMode='manual'}){
  const select=(next,{send=true}={})=>{
   if(!valid.has(next))return;
   mode=next;shell.classList.toggle('with-operator',mode!=='preview');dock.hidden=mode==='preview';
-  shell.classList.toggle('focus-operator',['sync','camera','safety'].includes(mode));
+  shell.classList.toggle('focus-operator',['home','sync','camera','safety'].includes(mode));
+  shell.classList.toggle('setup-home',mode==='home');
   const primary=['presets','map'].includes(mode)?'manual':mode;
   for(const b of nav.querySelectorAll('[data-workspace]')){const active=b.dataset.workspace===primary;b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;}
-  const info=[...catalog.tabs,...catalog.tools].find(item=>item.id===mode);
+  const info=mode==='home'?{title:'',eyebrow:'',description:''}:[...catalog.tabs,...catalog.tools].find(item=>item.id===mode);
   heading.querySelector('h2').textContent=info.title;heading.querySelector('.eyebrow').textContent=info.eyebrow;heading.querySelector('.mode-description').textContent=info.description;
   heading.querySelector('.workspace-subnav').hidden=primary!=='manual';for(const b of heading.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===mode));
   shell.classList.toggle('rehearsing',mode==='automatic');window.dispatchEvent(new CustomEvent('odradek-workspace',{detail:mode}));

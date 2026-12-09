@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Odradek Studio</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/motion-lab.css"><script type="module" src="/app.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Odradek Studio</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/motion-lab.css"><link rel="stylesheet" href="/loading-clock.css"><link rel="stylesheet" href="/home.css"><script type="module" src="/app.js"></script></head>
 <body>
 <header class="masthead"><div class="brand"><span class="brand-mark" aria-hidden="true">O<span> / </span>S</span><div><p class="eyebrow">PERSONAL ROBOTICS / ROARM</p><h1>ODRADEK <span>STUDIO</span></h1></div></div><button id="stop" class="stop" title="Request a software stop through the shared Controller">■ STOP ARM</button></header>
 <div class="connection-strip"><span class="signal" id="signal"></span><span id="connection">CONNECTING TO CONTROLLER</span><button id="repair-controller" class="subtle">Repair Controller</button><span class="strip-right">4 JOINTS / 1 ARM</span></div>
@@ -11,7 +11,7 @@
 </section>
 <nav class="tabs" role="tablist" aria-label="Studio workspace"><button role="tab" id="tab-manual" aria-controls="panel-manual" aria-selected="false" data-tab="manual"><span>01</span> Manual</button><button role="tab" id="tab-automatic" aria-controls="panel-automatic" aria-selected="false" data-tab="automatic"><span>02</span> Automatic</button><button role="tab" id="tab-presets" aria-controls="panel-presets" aria-selected="true" data-tab="presets"><span>03</span> Movement Preset</button><button role="tab" id="tab-map" aria-controls="panel-map" aria-selected="false" data-tab="map"><span>04</span> Point Map</button></nav>
 <main>
- <section id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden><div class="mode-intro"><div><p class="eyebrow">HANDS ON / JOINT CONTROL</p><h2>Put it in position.</h2></div><button class="subtle" data-switch="presets">Capture in Movement Preset →</button></div><div class="automatic-switch" aria-label="Manual workspace"><button id="manual-3d" aria-pressed="true">3D Manual · preview</button><button id="manual-joints" aria-pressed="false">Joint controls · live arm</button></div><iframe id="joint-preview-frame" title="Bot Crossing 3D joint preview and point map" data-src="http://127.0.0.1:5274/arm-manual/?embedded=1"></iframe><p class="frame-offline" hidden>Controller offline. Relaunch Odradek Studio to restore the controls.</p><iframe id="manual-frame" title="Manual arm controls" data-src="http://127.0.0.1:8787/studio/manual/index.html" hidden></iframe></section>
+ <section id="panel-manual" role="tabpanel" aria-labelledby="tab-manual" hidden><div class="mode-intro"><div><p class="eyebrow">HANDS ON / JOINT CONTROL</p><h2>Put it in position.</h2></div><button class="subtle" data-switch="presets">Capture in Movement Preset →</button></div><div class="automatic-switch" aria-label="Manual workspace"><button id="manual-3d" aria-pressed="true">3D Manual · preview</button><button id="manual-joints" aria-pressed="false">Joint controls · live arm</button></div><iframe id="joint-preview-frame" title="Bot Crossing 3D joint preview and point map" data-src="http://127.0.0.1:5274/arm-manual/?embedded=1"></iframe></section>
  <section id="panel-automatic" role="tabpanel" aria-labelledby="tab-automatic" hidden><div class="mode-intro"><div><p class="eyebrow">EXPRESSION / AGENT MOVEMENT</p><h2>A little more alive.</h2></div><span class="mode-tag">ODRADEK MOTION</span></div><div class="automatic-switch" aria-label="Automatic workspace"><button id="show-lab" aria-pressed="true">Motion Lab · offline</button><button id="show-live" aria-pressed="false">Live arm · Sync View</button></div><div id="motion-lab"></div><div id="automatic-live" hidden><p class="automatic-note">Request a movement in chat. Follow the arm, camera and Controller here.</p><p class="frame-offline" hidden>Controller offline. Relaunch Odradek Studio to restore live observation.</p><iframe id="automatic-frame" title="Automatic movement monitoring and live camera" data-src="http://127.0.0.1:8787/studio/automatic/index.html"></iframe></div></section>
  <section id="panel-presets" role="tabpanel" aria-labelledby="tab-presets">
   <div class="mode-intro"><div><p class="eyebrow">TEACH / CAPTURE / REMEMBER</p><h2>Your movements. Its memory.</h2></div><span id="library-count" class="mode-tag">0 MOVEMENTS</span></div>
@@ -37,9 +37,13 @@
     <div class="matrix-record"><span>HOVER</span><strong data-map-record="hover">Not set</strong><button class="subtle" data-map-capture="hover" disabled>Set Hover from current</button></div>
     <div class="matrix-record"><span>CONTACT</span><strong data-map-record="contact">Not set</strong><button class="subtle" data-map-capture="contact" disabled>Set Contact from current</button></div>
    </div>
-   <p class="small matrix-note">Select a point, tune its position in Manual, then return here to set Hover or Contact. Saving records all four measured joints without moving the arm. You decide when the pen is hovering or touching. Each pose is also available in Movement Preset under its Point Map name.</p>
-   <div class="matrix-actions"><button class="subtle" data-switch="manual">Adjust in Manual →</button><button class="subtle" data-switch="presets">Movement Preset →</button></div>
+   <p class="small matrix-note">Select a point and adjust the arm with the joint dials. Press Move to apply a target. When the stylus is in position, save Hover or Contact to record all four measured angles.</p>
+   <div class="matrix-actions"><button class="subtle" data-switch="presets">Movement Preset →</button></div>
   </div>
+ </section>
+ <section id="live-joint-bank" aria-label="Live joint controls" hidden>
+  <p class="frame-offline" hidden>Controller offline. Relaunch Odradek Studio to restore the controls.</p>
+  <iframe id="manual-frame" title="Manual arm controls" data-src="http://127.0.0.1:8787/studio/manual/index.html"></iframe>
  </section>
 </main>
 <footer><span>ODRADEK / PERSONAL MOVEMENT ARCHIVE</span><span>Position capture sends no movement.</span></footer>

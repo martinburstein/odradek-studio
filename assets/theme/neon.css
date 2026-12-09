@@ -51,3 +51,9 @@ html[data-lab-view=safety] .setup input[type=checkbox]{width:18px!important;heig
 @media(max-width:700px){.lab-restart-actions{grid-template-columns:1fr;gap:8px}.lab-restart-panel{padding:12px}.lab-restart-actions>div{display:grid;grid-template-columns:minmax(150px,1fr) 1.5fr;gap:12px}.lab-restart-actions p{margin:0}}
 @media(max-width:1100px){:root .workspace-nav{grid-template-columns:repeat(6,minmax(0,1fr))}:root .workspace-brand{display:none}:root .workspace-shell.with-operator{grid-template-columns:minmax(0,1fr);grid-template-rows:56px 76px minmax(240px,40%) minmax(0,1fr)}:root .workspace-shell.with-operator>.operator-dock{grid-row:4;grid-column:1}:root .workspace-shell.focus-operator{grid-template-rows:56px 76px minmax(0,1fr)}:root .focus-operator>.operator-dock{grid-row:3!important}.workspace-heading{padding:9px 12px}.workspace-heading h2{font-size:20px}.workspace-heading .mode-description{font-size:9px}.workspace-subnav button{font-size:8px;padding:5px}.workspace-nav button{font-size:10px!important}}
 @media(max-width:580px){html[data-lab-view] .plugs{grid-template-columns:1fr!important}:root .console .joint h2{font-size:18px!important}:root .console .joint{padding:12px!important}}
+
+/* Startup uses the Studio Home surface, with no surrounding workspace chrome. */
+:root .workspace-shell.setup-home{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
+:root .setup-home>.workspace-nav,:root .setup-home>.workspace-heading,:root .setup-home>.replica-lab{display:none}
+:root .setup-home>.operator-dock{grid-column:1;grid-row:1!important;border:0}
+:root .workspace-shell.setup-home::after{display:none}

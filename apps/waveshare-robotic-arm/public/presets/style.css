@@ -24,3 +24,19 @@
 .matrix-note{margin:14px 0;max-width:660px}.matrix-actions{justify-content:flex-start}
 .matrix-points small{display:block;font-size:9px;opacity:.75;margin-top:5px}.matrix-capture{margin-top:18px}.matrix-capture>[data-map-live]{margin:10px 0 14px}.matrix-record{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #4aa3dd22;font:10px Consolas,monospace;color:#8bb2ca}.matrix-record strong{font-weight:400;color:#d8f1ff;line-height:1.8}.matrix-record button{grid-column:2;justify-self:start;font-size:11px}.matrix-capture>[data-map-progress]{color:#7bc8ef}
 @media(max-width:490px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs button{padding:12px 6px}.trackpad-matrix{padding:12px}.matrix-selection{align-items:flex-start;flex-direction:column;gap:8px}.matrix-points{gap:5px}.matrix-points button{padding:8px 4px}.matrix-modes button{min-width:70px}.trackpad-matrix canvas{min-height:240px}}
+
+/* Keep one Manual frame mounted while the operator selects and teaches points. */
+@media (min-width: 800px) {
+  main:has(#panel-map:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  #panel-map .mode-intro .mode-tag { display: none; }
+  #panel-map .trackpad-matrix canvas { min-height: 0; }
+  #panel-map:not([hidden]) ~ #live-joint-bank {
+    position: sticky;
+    top: 8px;
+  }
+}

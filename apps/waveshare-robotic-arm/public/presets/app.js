@@ -1,4 +1,6 @@
 import {mountMotionLab} from './motion-lab.js';
+import {mountLoadingClock} from './loading-clock.js';
+import {mountHome} from './home.js';
 
 // Diagram adapted from Martin's original Pencil Pusher 10-Point Trackpad Matrix.
 // Original: AI Typewriter Files/Chrome UI/public/app.js
@@ -470,13 +472,21 @@ const $=id=>document.getElementById(id);
 const joints=['base','shoulder','elbow','gripper'];
 let library={revision:0,presets:[]},selectedId=null,feedback=null,busy=false,showArchived=false,noticeTimer,lastFeedbackAt=0,motionLab=null,pointMap=null,automaticMode='lab',manualMode='3d';
 const workspaceTabs=['manual','automatic','presets','map'];
-let currentTab=workspaceTabs.includes(location.hash.slice(1))?location.hash.slice(1):'manual';
+let currentTab=['home',...workspaceTabs].includes(location.hash.slice(1))?location.hash.slice(1):'home',startupSeen=null,confirmedSetup=null;
 // An open workspace belongs to the user; service launches never reset it.
 const selected=()=>library.presets.find(p=>p.id===selectedId);
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 const topPreview=node('button','subtle','▶ Preview motion');topPreview.id='preview-preset-top';topPreview.type='button';$('metadata').after(topPreview);
 function notify(message,error=false){$('notice').textContent=message;$('notice').classList.toggle('error',error);$('notice').hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').hidden=true,error?12000:5000);}
 let sessionRenewal=null;
+mountLoadingClock({api});
+const home=mountHome({api,onEnter:()=>setTab('manual'),onManual:()=>setTab('manual'),onRepair:()=>void repairController(),onChecklist:value=>{const changed=confirmedSetup?.id!==value?.id||confirmedSetup?.checkedAt!==value?.checkedAt;confirmedSetup=value;if(changed)sendSetupChecklist();}});
+const homeButton=node('button','','Home');homeButton.id='home-button';homeButton.onclick=()=>setTab('home');$('stop').before(homeButton);
+function sendSetupChecklist(){
+ const frame=$('automatic-frame');if(!frame.getAttribute('src'))return;
+ frame.contentWindow.postMessage({type:'odradek-home-checklist',confirmations:confirmedSetup?.confirmations??null,checkedAt:confirmedSetup?.checkedAt??null,serialConnectionId:confirmedSetup?.connectionId??null},'http://127.0.0.1:8787');
+}
+$('automatic-frame').addEventListener('load',sendSetupChecklist);
 async function api(route,body){
  const request=()=>fetch('/api/'+route,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(route==='repair'?60000:route==='stop'?15000:8000)});
  let response=await request();
@@ -515,11 +525,21 @@ async function captureMapPoint(pointId,mode){
  }catch(error){notify(error.message,true);if(error.status===409)await load();}
  finally{busy=false;renderCapture();}
 }
+function showWorkspaceControls(){
+ const showJoints=currentTab==='map'||(currentTab==='manual'&&manualMode==='joints');
+ $('live-joint-bank').hidden=!showJoints;
+ let frame=null;
+ if(showJoints)frame=$('manual-frame');
+ else if(currentTab==='automatic'&&automaticMode==='live')frame=$('automatic-frame');
+ if(frame&&feedback?.controllerOnline&&!frame.getAttribute('src'))frame.src=frame.dataset.src;
+}
 function setTab(tab){
  currentTab=tab;history.replaceState(null,'','#'+tab);
+ document.body.classList.toggle('home-active',tab==='home');
+ if(tab==='home')home.show();else home.hide();
  for(const name of workspaceTabs){const active=name===tab;$('panel-'+name).hidden=!active;$('tab-'+name).setAttribute('aria-selected',String(active));$('tab-'+name).tabIndex=active?0:-1;}
  if(tab==='manual'&&manualMode==='3d')ensureJointPreview();
- const frame=tab==='manual'&&manualMode==='joints'||tab==='automatic'&&automaticMode==='live'?$(tab+'-frame'):null;if(frame&&feedback?.controllerOnline&&!frame.getAttribute('src'))frame.src=frame.dataset.src;
+ showWorkspaceControls();
  if(tab==='presets')void refreshFeedback();
  window.dispatchEvent(new CustomEvent('studio:tab',{detail:tab}));
 }
@@ -531,7 +551,7 @@ function previewContext(){
  frame.contentWindow.postMessage({type:'odradek-preview-context',observation:{state:live?'live':'stale',source:feedback?.source==='encoder'?'hardware':feedback?.source==='simulator'?'simulator':null,pose:live?feedback.radians:null,observedAt:feedback?.measuredAt??null}},jointPreviewOrigin);
 }
 function manualWorkspace(mode){
- manualMode=mode;$('joint-preview-frame').hidden=mode!=='3d';$('manual-frame').hidden=mode!=='joints';
+ manualMode=mode;$('joint-preview-frame').hidden=mode!=='3d';
  $('manual-3d').setAttribute('aria-pressed',String(mode==='3d'));$('manual-joints').setAttribute('aria-pressed',String(mode==='joints'));
  if(mode==='3d')ensureJointPreview();setTab('manual');previewContext();
 }
@@ -552,7 +572,7 @@ function renderFeedback(){
  $('reading-kind').textContent=fresh?(feedback.source==='encoder'?'ENCODER / LIVE':'SIMULATOR / TEST DATA'):'WAITING FOR FEEDBACK';
  $('feedback-note').textContent=fresh?`Latest reading ${new Date(feedback.measuredAt).toLocaleTimeString()} · All four joints captured together. Shoulder uses paired motors; gripper shows motor angle.`:feedback?.reason??'Reading the shared Controller…';
  for(const item of document.querySelectorAll('.frame-offline'))item.hidden=feedback?.controllerOnline!==false;
- const frame=currentTab==='manual'&&manualMode==='joints'||currentTab==='automatic'&&automaticMode==='live'?$(currentTab+'-frame'):null;if(frame&&feedback?.controllerOnline&&!frame.getAttribute('src'))frame.src=frame.dataset.src;
+ showWorkspaceControls();
  previewContext();
  renderCapture();
 }
@@ -561,7 +581,7 @@ async function refreshFeedback(){
  if(polling||document.hidden)return;polling=true;
  try{
   feedback=await api('feedback');lastFeedbackAt=Date.now();
-
+  if(feedback.startup?.id){if(startupSeen&&startupSeen!==feedback.startup.id)setTab(feedback.startup.tab);startupSeen=feedback.startup.id;}
  }
  catch{feedback={controllerOnline:false,capturable:false,reason:'Studio connection lost. Reconnecting automatically; this workspace stays open.'};}
  finally{polling=false;renderFeedback();}

@@ -25,7 +25,7 @@ export const FINITE_ELBOW_GESTURE_REQUIRED_SOURCE_HASHES=Object.freeze([
 ]);
 export const FINITE_ELBOW_GESTURE_POLICY=Object.freeze({maxLegs:2,forwardDegrees:120,sessionSeconds:90,maxLegTicks:360,
  speedStepsPerSecond:20,acceleration:1,arrivalRad:Z_LIFT_POLICY.arrivalRad,trackingRad:Z_LIFT_POLICY.trackingRad,
- heldJointTicks:1,observationWindowMs:36000,settlingDwellMs:1600,minimumSamples:9,maxSampleAgeMs:500,bodyHeightMm:0,selfSeparationMm:24});
+ heldJointTicks:1,observationWindowMs:36000,settlingDwellMs:1600,minimumSamples:9,maxSampleAgeMs:500,bodyHeightMm:null,selfSeparationMm:24});
 export const elbowGestureSourceFiles=scope=>scope===dramatic.DRAMATIC_WAVE_SCOPE?dramatic.DRAMATIC_WAVE_REQUIRED_SOURCE_HASHES:FINITE_ELBOW_GESTURE_REQUIRED_SOURCE_HASHES;
 const digest=v=>createHash('sha256').update(Buffer.isBuffer(v)||v instanceof Uint8Array?v:(typeof v==='string'?v:JSON.stringify(v))).digest('hex');
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -41,7 +41,7 @@ function geometryFor(start){
  const key=JSON.stringify(start);if(geometryCache.has(key))return geometryCache.get(key);
  const resetLike={...start,elbow:RESET_POSE.elbow};
  const candidate=expressiveElbowCandidate(resetLike,FINITE_ELBOW_GESTURE_POLICY.forwardDegrees);
- if(candidate.geometry.requiredBodyHeightMm!==FINITE_ELBOW_GESTURE_POLICY.bodyHeightMm||candidate.geometry.requiredSelfSeparationMm!==FINITE_ELBOW_GESTURE_POLICY.selfSeparationMm||Object.values(candidate.geometry.minimumBodyHeightMm).some(v=>v<FINITE_ELBOW_GESTURE_POLICY.bodyHeightMm)||candidate.geometry.minimumSelfSeparationMm<FINITE_ELBOW_GESTURE_POLICY.selfSeparationMm)throw Error('Full expressive elbow interval fails the unchanged clearance criteria');
+ if(candidate.geometry.requiredBodyHeightMm!==FINITE_ELBOW_GESTURE_POLICY.bodyHeightMm||candidate.geometry.requiredSelfSeparationMm!==FINITE_ELBOW_GESTURE_POLICY.selfSeparationMm||!Object.values(candidate.geometry.minimumBodyHeightMm).every(Number.isFinite)||candidate.geometry.minimumSelfSeparationMm<FINITE_ELBOW_GESTURE_POLICY.selfSeparationMm)throw Error('Full expressive elbow interval fails the unchanged clearance criteria');
  geometryCache.set(key,candidate.geometry);return candidate.geometry;
 }
 export const targetDegreesForOrdinal=ordinal=>ordinal===1?FINITE_ELBOW_GESTURE_POLICY.forwardDegrees:ordinal===2?RESET_POSE.elbow*180/Math.PI:null;

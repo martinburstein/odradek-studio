@@ -34,12 +34,14 @@ try{
  controller=await createServer({directory:runtime,port:ports.controller});services.push(controller);
  const {createPresetServer}=await load('preset-server.mjs');
  const {createStudioRepair}=await load('studio-repair.mjs');
+ const {createStudioSetup,createSetupCamera}=await load('studio-setup.mjs');
  const api=async(route,body)=>{
   const {token}=JSON.parse(await fs.readFile(path.join(runtime,'access.json')));
-  const r=await fetch(controller.url+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+token,...(body===undefined?{}:{'content-type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(65000)});
+  const r=await fetch(controller.url+'/api/'+route,{method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+token,...(body===undefined?{}:{'content-type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(route==='movement/execute'?150000:65000)});
   const value=await r.json();if(!r.ok)throw Error(value.error??'Controller request failed');return value;
  };
  studio=await createPresetServer({directory:path.join(runtime,'movement-presets'),port:ports.studio,client:api,
+  clockFile:path.join(runtime,'loading-clock.json'),setup:createStudioSetup({api,camera:createSetupCamera()}),
   repair:createStudioRepair({api,ensureController:async()=>{const r=await fetch(controller.url+'/api/health');if(!r.ok)throw Error('Use Application → Repair local services.');}})});services.push(studio);
  const {projectPresetFeedback}=await load('preset-library.mjs');
  const readObservation=async()=>{

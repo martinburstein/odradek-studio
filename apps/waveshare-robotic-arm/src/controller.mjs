@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {randomUUID} from 'node:crypto';
 import fs from 'node:fs/promises';
 import {validateJoints,validateObservedJoints,validateCartesian,validateSequence,validateCommissioning,LIMITS} from './safety.mjs';
 import {encodeJoints,encodeCartesian,createTransport} from './transport.mjs';
@@ -35,7 +36,7 @@ export class Controller {
   }finally{this.foregroundRequests--;}
  }
  assertIdle(){if(this.recoveryFault)throw Error('Transport cleanup is unverified; explicitly disconnect and verify closure before recovery');if(this.busy||this.taskActive||this.lifecycle||this.stopping||this.outstanding.size||this.runner.status().active)throw Error('Stop active execution and wait for transport cleanup before continuing');}
- clearConnection(){this.connectionPort=null;this.zLift.invalidate();this.movement.invalidate();this.firmwareCartesian=null;this.liftHealth=null;this.connected=false;this.commissioned=false;this.armed=false;this.owner=null;this.firmware=null;this.profile=null;this.commanded=null;this.measured=null;this.simulated=null;this.telemetryUpdatedAt=null;this.mode='disconnected';}
+ clearConnection(){this.serialConnectionId=null;this.connectionPort=null;this.zLift.invalidate();this.movement.invalidate();this.firmwareCartesian=null;this.liftHealth=null;this.connected=false;this.commissioned=false;this.armed=false;this.owner=null;this.firmware=null;this.profile=null;this.commanded=null;this.measured=null;this.simulated=null;this.telemetryUpdatedAt=null;this.mode='disconnected';}
  async connect(config={mode:'simulator'}) {
   return this.withForeground(()=>this.connectIdle(config));
  }
@@ -54,7 +55,7 @@ export class Controller {
    connecting.then(()=>{connectSettled=true;},()=>{connectSettled=true;});
    await this.bounded(()=>connecting,lifecycleAbort.signal);
    if(lifecycleAbort.signal.aborted)throw Error('Connection cancelled before admission');
-   this.connected=true;this.mode=config.mode;this.connectionPort=config.mode==='serial'?config.port:null;this.error=null;
+   this.connected=true;this.mode=config.mode;this.serialConnectionId=config.mode==='serial'?randomUUID():null;this.connectionPort=config.mode==='serial'?config.port:null;this.error=null;
    if(config.mode==='http'&&!this.factory)this.error='HTTP endpoint reachable; measured telemetry unavailable. USB serial is required for physical commissioning.';
    else await this.refresh();
    await this.record({kind:'connection',outcome:'connected'});

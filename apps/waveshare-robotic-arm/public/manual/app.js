@@ -25,7 +25,7 @@ function render(){
   $('mode').textContent=!online?'OFFLINE':sim?'SIMULATOR':state?.connected?'ROBOT / USB':'DISCONNECTED';
   $('mode-light').className='status-light'+(online&&state?.connected?(sim?' demo':' on'):'');
   const ownershipReason=!sim&&online&&state?.ownership?.active&&!state.ownership.ownedByThisDevice?'Another control session owns these controls.':null;
-  $('readiness').textContent=busy?'Working…':ownershipReason||reason||(sim?'SIMULATED MOVES ENABLED':'TARGETS CHECKED ON MOVE');
+  $('readiness').textContent=busy?'Working…':ownershipReason||reason||(sim?'SIMULATED MOVES ENABLED':state?.manual?.tabletopLimitOff?'TABLETOP LIMIT OFF':'TARGETS CHECKED ON MOVE');
   $('link-state').textContent=fresh?'FEEDBACK LIVE':'NO FRESH FEEDBACK';
   $('authority').textContent=online&&enabled?(sim?'SIMULATOR ENABLED':'DIRECT MANUAL'):'UNAVAILABLE';
   $('enable').textContent=enabled?'Disable moves':sim?'Enable moves':'Enable manual requests';

@@ -17,12 +17,12 @@ window.addEventListener('DOMContentLoaded',()=>{
  }
  let last;
  const report=()=>{
-  const tab=['manual','automatic','presets','map'].find(name=>document.getElementById('tab-'+name)?.getAttribute('aria-selected')==='true');
+  const tab=document.body.classList.contains('home-active')?'home':['manual','automatic','presets','map'].find(name=>document.getElementById('tab-'+name)?.getAttribute('aria-selected')==='true');
   const liveMode=['sync','camera','safety'].includes(document.documentElement.dataset.labView)?document.documentElement.dataset.labView:'sync';
   const mode=tab==='automatic'?(document.getElementById('automatic-live')?.hidden?'automatic':liveMode):tab;
   if(mode&&mode!==last){last=mode;ipcRenderer.send('odradek:studio-tab',mode);}
  };
- new MutationObserver(report).observe(document.body,{attributes:true,subtree:true,attributeFilter:['hidden','aria-selected','aria-pressed']});report();
+ new MutationObserver(report).observe(document.body,{attributes:true,subtree:true,attributeFilter:['hidden','aria-selected','aria-pressed','class']});report();
  const readouts=document.getElementById('lab-readouts');let pending=false;
  const preview=()=>{pending=false;if(document.getElementById('panel-automatic')?.hidden||!document.getElementById('automatic-live')?.hidden)return;const pose={};for(const box of readouts?.children??[])pose[box.dataset.joint]=Number.parseFloat(box.querySelector('strong')?.textContent);ipcRenderer.send('odradek:rehearsal',pose);};
  if(readouts){new MutationObserver(()=>{if(!pending){pending=true;requestAnimationFrame(preview);}}).observe(readouts,{childList:true,characterData:true,subtree:true});preview();}

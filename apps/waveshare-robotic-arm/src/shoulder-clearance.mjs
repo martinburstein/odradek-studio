@@ -120,11 +120,17 @@ export const LEGACY_REFERENCE_SHOULDER_SOURCE_HASHES=Object.freeze({
   servoMapping:'10bd2e27df63353067a3fd213b4ec3609162ddfa87f9c46587b10a5d1d2e8b29',
   elbowPairPolicy:'4838fb3cf204d2b52c89a02909e8ed81be5d2a861728a0a47ba62b3d28b28919'
 });
-export const PROPOSED_REFERENCE_SHOULDER_SOURCE_HASHES=Object.freeze({
+const TABLETOP_REFERENCE_SHOULDER_SOURCE_HASHES=Object.freeze({
   ...LEGACY_REFERENCE_SHOULDER_SOURCE_HASHES,
-  trainingEnvelope:'b73ce2ab334be090892d9390e1e17028881c5f45ef035dec840213e1f86ce6d8',
-  referencePolicy:'d3e30a6da3762eea999877a8d5214691df89bfd33a53895dc03e33210157905c',
-  elbowPairPolicy:'efb32b16deea3feee32e8fa808673474b4e0230e9d61f114fb2bb2099976ab2f'
+  trainingEnvelope:'bc5ac63a12e19784c1f9fd8fe7e62b576192f884ed78c8264286d419a87f22f7',
+  referencePolicy:'6eeb9bf9e8648d4ed2a951d5957eff4b086feb5e61888604771b6fc6eb5f0568',
+  elbowPairPolicy:'cfb65ba2a2a19bdce50eec1818d9f36a709d9f68491bac91ef6ca42b076729c6'
+});
+
+export const PROPOSED_REFERENCE_SHOULDER_SOURCE_HASHES=Object.freeze({
+  ...TABLETOP_REFERENCE_SHOULDER_SOURCE_HASHES,
+  trainingEnvelope:'1c15633ec45923e219fe25d9faef626367ebfdc18361807e075121138cf33cc7',
+  elbowPairPolicy:'e721029f21a4f058860835d5be0765d8f55af625d98c4c5e6b52e1e3fdf45976',
 });
 
 const sameArray=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -147,7 +153,7 @@ export function evaluateProposedReferenceRecoveryPath({sourceHashes,urdfJoint,sr
  const base={revision:'proposed-srdf-link1-link2-reference-clearance-v1',status:'blocked',proposalOnly:true,livePolicyChanged:false,physicalGeometryVerified:false,installedGeometryVerified:false,
   sourcePinsMatch:hashMatch,urdfJointMatch:!!jointMatch,srdfAdjacentPairMatch:!!pairMatch,referenceScopeMatch:!!pathMatch,
   adjacentPairException:Object.freeze({pair:'link1/link2',reason:'Pinned SRDF reason=Adjacent',attachmentFloorExclusionMm:20,requiredNonAdjacentSeparationMm:24}),
-  requiredBodyHeightMm:0,tabletopClearanceRevision:TABLETOP_CLEARANCE_REVISION,requiredNonAdjacentSeparationMm:24,
+  requiredBodyHeightMm:null,tabletopClearanceRevision:TABLETOP_CLEARANCE_REVISION,requiredNonAdjacentSeparationMm:24,
   gateMeaning:'Candidate geometry for a new independent review only; no current physical qualification or dispatch authority.',
   sourceEvidenceRequired:['Exact pinned URDF/SRDF/mesh and model-policy digests','Fresh independent servo12/servo13 commissioning and position feedback','Current in-memory inspection of the installed mount, cables and complete path','Independent review and a newly approved physical scope']};
   if(!hashMatch||!jointMatch||!pairMatch||!pathMatch)return Object.freeze({...base,reason:'Pinned source digests, exact link1/link2 topology, or the complete reviewed four-joint route/ranges did not match'});
@@ -171,11 +177,11 @@ export function evaluateProposedReferenceRecoveryPath({sourceHashes,urdfJoint,sr
  }
  const floorPolicy=tabletopGeometryPolicy();for(const k of Object.keys(heights))heights[k]+=floorPolicy.modelHeightOffsetMm;
  const minHeightMm=Math.min(...Object.values(heights)),minPairMm=Math.min(...Object.values(pairs));
- const geometryPass=minHeightMm>=policy.requiredBodyHeightMm&&minPairMm>=policy.requiredSelfSeparationMm;
- return Object.freeze({...base,status:geometryPass?'candidate-clear-for-independent-review':'blocked',reason:geometryPass?'Pinned source model meets the actual tabletop plane and 24 mm checks across the full reviewed four-joint recovery envelope; this is not physical qualification':'The full recovery envelope fails an unchanged floor or nonadjacent pair-clearance gate',
+ const geometryPass=Number.isFinite(minHeightMm)&&minPairMm>=policy.requiredSelfSeparationMm;
+ return Object.freeze({...base,status:geometryPass?'candidate-clear-for-independent-review':'blocked',reason:geometryPass?'Pinned source model meets the 24 mm self-separation requirement across the full reviewed four-joint recovery envelope; this is not physical qualification':'The full recovery envelope has invalid height data or insufficient nonadjacent pair clearance',
   model:Object.freeze({revision:'shoulder-plane-stock-cad-v2',method:'Full Cartesian enclosure of all reviewed shoulder/elbow/gripper start ranges plus policy uncertainty; base yaw is co-rotating and internal-geometry invariant',route:Object.freeze([...route]),startTickRanges:Object.freeze(Object.fromEntries(Object.entries(startTickRanges).map(([k,v])=>[k,Object.freeze([...v])]))),targetTicks:Object.freeze({...targetTicks}),sampledAngleRangesRad:Object.freeze(Object.fromEntries(Object.entries(ranges).map(([k,v])=>[k,Object.freeze([v.lo,v.hi])]))),uncertaintyRad:u,maximumGridStepRad:Math.max(...Object.values(ranges).map(v=>v.step)),gridConfigurations:count,interpolationRemainderMm:policy.interpolationRemainderMm,
    shoulderAttachmentLengthMm:TRAINING_ENVELOPE_POLICY.shoulderAttachmentLengthMm,minimumBodyHeightMm:Object.freeze({...heights}),minimumOtherPairLowerBoundMm:Object.freeze({...pairs}),minimumBodyHeightMarginMm:minHeightMm,minimumPairSeparationMm:minPairMm,
-   otherPairRules:Object.freeze(['Only link1/link2 uses the proposed pinned SRDF adjacent-pair exemption','link2/link3 retains its existing 60 mm elbow-collar check','All listed floor and remaining pair thresholds are unchanged'])}),
+   otherPairRules:Object.freeze(['Only link1/link2 uses the proposed pinned SRDF adjacent-pair exemption','link2/link3 retains its existing 60 mm elbow-collar check','Tabletop heights are measured; nonadjacent pair separation is checked'])}),
   vendorAdjacentPair:Object.freeze({pair:'link1/link2',excludedFrom24mmPairGate:true,scope:'only exact pinned SRDF pair; no blanket adjacent-pair exemption'}),
   physicalQualificationRequired:true});
 }

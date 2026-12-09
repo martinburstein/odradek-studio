@@ -109,12 +109,13 @@ export async function createServer({directory=path.join(ROOT,'runtime'),port=878
       const {isManualTimeoutRestartAuthorization}=await import('./manual-restart-qualification.mjs'),powerCycle=eligibleManualTimeout(last)&&isManualTimeoutRestartAuthorization(c.manualReview.timeoutRecovery);
       return send(res,200,{ready:false,reason:powerCycle?'The arm was power-cycled after a timeout. Inspect its reviewed current pose before read-only qualification.':eligibleManualTimeout(last)?(last.result.error==='The operation was aborted'?'The last command was stopped. Inspect the stationary arm before read-only recovery.':'The last command timed out. Inspect the stationary arm before read-only recovery.'):'Position changed during the last move. Inspect the arm, then recover its current position.',recovery:{commandId:last.id,originalRowSHA256:manualOriginalDigest(last),...(powerCycle?{powerCycle:true}:{})}});
      }
-     await controller.movement.readyHistory({readOnly:true});assertManualHistory(c,h,acceptedFactoryRecovery);return send(res,200,{ready:c.profile.phase==='qualified',phase:c.profile.phase,reason:c.profile.phase==='qualified'?'':'Calibration program is pending physical inspection.',servo13PositionIndependentlyMonitored:false,endpointToleranceDegrees:MANUAL_ENDPOINT_ERROR_DEGREES});
+     await controller.movement.readyHistory({readOnly:true});assertManualHistory(c,h,acceptedFactoryRecovery);return send(res,200,{ready:c.profile.phase==='qualified',tabletopLimitOff:true,phase:c.profile.phase,reason:c.profile.phase==='qualified'?'':'Calibration program is pending physical inspection.',servo13PositionIndependentlyMonitored:false,endpointToleranceDegrees:MANUAL_ENDPOINT_ERROR_DEGREES});
     }catch(error){return send(res,200,{ready:false,reason:error.message});}
    }
    if(req.method==='GET'&&route==='/api/status'){
     await authority.expire();const status=projectStatus(await controller.withForeground(()=>controller.status()),{role:session.role});
     const binding=authority.snapshot();status.ownership={expiresAt:binding.lease.expiresAt,active:binding.lease.active,ownedByThisDevice:binding.lease.owner===session.deviceId,cleanupPending:binding.cleanupPending};
+    if(session.role==='admin'&&classification.local)status.serialConnectionId=controller.serialConnectionId??null;
     status.camera={configured:camera.configured,url:camera.configured?'/camera/frame':null};return send(res,200,status);
    }
    if(req.method==='GET'&&route==='/api/devices')return session.role==='admin'&&classification.local?send(res,200,{devices:await auth.listDevices()}):send(res,403,{error:'Local administrator required'});

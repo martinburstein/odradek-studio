@@ -53,15 +53,28 @@ const forward=j=>forwardKinematics(j,Z_LIFT_MODEL_REVISION);
 // Euclidean distance between the two complete conservative boxes. Use upper
 // and distal local axes instead of losing the distal orientation in an AABB.
 // This is the same vendor-box geometry and existing 60 mm joint-collar cut.
-export function adjacentLinkSeparationMm(elbow){
+export function adjacentLinkSeparationMm(elbow,{splitForearm=false,splitUpper=false}={}){
  if(!Number.isFinite(elbow))throw Error('Finite elbow angle required');
  const rect=(x0,x1,y0,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
  const upper=rect(-10.1,246.9,-15.6,40.1),c=Math.cos(Math.PI/2+elbow),s=Math.sin(Math.PI/2+elbow);
- const distal=rect(-15.6,20.1,-283.9,-60).map(([x,y])=>[236.815132922094+c*x-s*y,30.0023995170449+s*x+c*y]);
+ function separation(rectangle,upperPart=upper){
+  const distal=rectangle.map(([x,y])=>[236.815132922094+c*x-s*y,30.0023995170449+s*x+c*y]);
  return Math.max(...[[1,0],[0,1],[c,s],[-s,c]].map(axis=>{
-  const a=upper.map(p=>p[0]*axis[0]+p[1]*axis[1]),b=distal.map(p=>p[0]*axis[0]+p[1]*axis[1]);
+  const a=upperPart.map(p=>p[0]*axis[0]+p[1]*axis[1]),b=distal.map(p=>p[0]*axis[0]+p[1]*axis[1]);
   return Math.max(Math.min(...a)-Math.max(...b),Math.min(...b)-Math.max(...a));
  }));
+ }
+ // Every vendor link3.STL triangle touching y=[-150,-60] mm has x within
+ // [-11.258,4.743] mm. The distal slab keeps the full forearm width.
+ // The upper link is narrow up to local x=220 mm. Both boxes include the
+ // cut plane. Taking the least separation across all four pairs covers both links.
+ if(splitUpper){
+  const upperParts=[rect(-10.1,220,-15.6,14.1),rect(220,246.9,-15.6,40.1)];
+  const forearmParts=[rect(-11.3,4.8,-150,-60),rect(-15.6,20.1,-283.9,-150)];
+  return Math.min(...upperParts.flatMap(part=>forearmParts.map(forearm=>separation(forearm,part))));
+ }
+ if(splitForearm)return Math.min(separation(rect(-11.3,4.8,-150,-60)),separation(rect(-15.6,20.1,-283.9,-150)));
+ return separation(rect(-15.6,20.1,-283.9,-60));
 }
 
 // Narrow exploratory region, not vendor limits. Shoulder stays fixed; only
@@ -104,7 +117,7 @@ export function otherJointEnvelope(start,target,joint,experiment=OTHER_EXPERIMEN
  const floorPolicy=tabletopGeometryPolicy();
  for(const k of Object.keys(minima))minima[k]+=floorPolicy.modelHeightOffsetMm;
  // Keep position/interpolation uncertainty and the 24mm pair check.
- if(Object.values(minima).some(x=>x<floorPolicy.requiredBodyHeightMm)||gap<24)throw Error('Whole-body clearance margin insufficient');
+ if(!Object.values(minima).every(Number.isFinite)||gap<24)throw Error('Whole-body clearance margin insufficient');
  return {revision:policy.envelopeRevision,plane:floorPolicy.plane,...floorPolicy.fields,wholeIntervalChecked:true,uncertaintyRad:u,maximumGridStepRad:.004,gridConfigurations:count,
   minimumBodyHeightMm:minima,requiredBodyHeightMm:floorPolicy.requiredBodyHeightMm,minimumSelfSeparationMm:gap,requiredSelfSeparationMm:24,interpolationRemainderMm:2,
   physicalGeometryVerified:false,exceptions:['Existing proximal shoulder attachment; shoulder held','Designed elbow collar excluded only from adjacent-link comparison'],

@@ -36,9 +36,9 @@ document.querySelector('#app').innerHTML=`<main class="replica-lab"><div id="wor
 const $=id=>document.getElementById(id),stage=$('world');
 let pose={...DEFAULT_POSE},desk={...DEFAULT_DESK},selected='base',selectedPoint='PRINT_SCREEN',asset=builtin,customAsset=false,fullPull=10,pull=null,tween=null,observation=null,hasDraft=false,angleDirty=false,saveWarning=false;
 let history=createPoseHistory(pose),sessionName='Workbench';
-let workspaceMode='manual',rehearsal=null,learning=null,learningDraft=null;
+let workspaceMode='home',rehearsal=null,learning=null,learningDraft=null;
 function notify(message){$('notice').textContent=message;}
-const workspaces=!embedded&&!offlineLearning?mountWorkspace({root:document.querySelector('.replica-lab'),notify,initialMode:parameters.has('learning')?'preview':'manual'}):null;
+const workspaces=!embedded&&!offlineLearning?mountWorkspace({root:document.querySelector('.replica-lab'),notify,initialMode:parameters.has('learning')?'preview':'home'}):null;
 const learningButton=document.createElement('button');learningButton.id='learning-toggle';learningButton.textContent='Learning Lab';learningButton.setAttribute('aria-expanded','false');document.querySelector('.header-tools').prepend(learningButton);
 const outlineLabel=document.createElement('label');outlineLabel.className='lock outline-control';outlineLabel.innerHTML='<input id="show-live" type="checkbox"> Show live outline';$('use-measured').after(outlineLabel);
 try{const raw=localStorage.getItem(SESSION_KEY);if(raw){const restored=parseSession(raw);pose=restored.pose;desk=restored.desk;selected=restored.selectedJoint;selectedPoint=restored.selectedPoint;fullPull=restored.fullPull;$('grip-lock').checked=restored.gripLocked;$('show-live').checked=restored.showLive;sessionName=restored.name;if(restored.asset){asset=restored.asset;customAsset=true;}hasDraft=true;history=createPoseHistory(pose);}}catch{saveWarning=true;}

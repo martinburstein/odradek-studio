@@ -35,6 +35,9 @@ test('fresh bundled backend opens the app without hardware, credentials or commi
  const studio=await fetch(ready.studio);assert.equal(studio.status,200);assert.match(await studio.text(),/joint-preview-frame/);
  const cookie=studio.headers.get('set-cookie').split(';')[0];
  const feedback=await(await fetch(ready.studio+'/api/feedback',{headers:{cookie}})).json();assert.equal(feedback.capturable,false);assert.equal(feedback.controllerOnline,true);
+ const setup=await(await fetch(ready.studio+'/api/setup',{headers:{cookie}})).json();
+ assert.equal(setup.equipment.controller,true);assert.equal(setup.equipment.arm,false);assert.equal(setup.ahh.state,'idle');
+ for(const asset of ['/home.js','/loading-clock.js'])assert.equal((await fetch(ready.studio+asset)).status,200);
  const presets=await(await fetch(ready.studio+'/api/library',{headers:{cookie}})).json();assert.deepEqual(presets.presets,[]);
  const {token}=JSON.parse(await fs.readFile(path.join(temporary,'access.json')));
  const state=await(await fetch(ready.controller+'/api/status',{headers:{authorization:'Bearer '+token}})).json();assert.equal(state.connected,false);assert.equal(state.armed,false);assert.equal(state.owner,null);

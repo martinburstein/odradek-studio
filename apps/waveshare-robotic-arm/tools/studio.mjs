@@ -9,8 +9,8 @@ import {SerialPort} from 'serialport';
 import {prepareStudioConnection} from './studio-connection.mjs';
 import {randomUUID} from 'node:crypto';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),exec=promisify(execFile),args=process.argv.slice(2);
-const tab=args.find(a=>a.startsWith('--tab='))?.slice(6)??'manual';
-if(!['manual','automatic','presets'].includes(tab)||args.some(a=>!['--offline','--no-view','--tab=manual','--tab=automatic','--tab=presets'].includes(a)))throw Error('Use studio.mjs [--offline] [--no-view] [--tab=manual|automatic|presets]');
+const tab=args.find(a=>a.startsWith('--tab='))?.slice(6)??'home';
+if(!['home','manual','automatic','presets'].includes(tab)||args.some(a=>!['--offline','--no-view','--tab=home','--tab=manual','--tab=automatic','--tab=presets'].includes(a)))throw Error('Use studio.mjs [--offline] [--no-view] [--tab=home|manual|automatic|presets]');
 async function get(url){const r=await fetch(url,{signal:AbortSignal.timeout(2500)});if(!r.ok)throw Error(`Service returned ${r.status}`);return r.json();}
 async function launch(exe,argv,name){const logs=path.join(root,'runtime/startup');await fs.mkdir(logs,{recursive:true});const file=await fs.open(path.join(logs,name+'.log'),'a');try{const child=spawn(exe,argv,{cwd:root,detached:true,windowsHide:true,stdio:['ignore',file.fd,file.fd]});await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();}finally{await file.close();}}
 async function ensure(url,valid,start){try{const value=await get(url);if(!valid(value))throw Error('Unexpected service identity');return;}catch(e){if(e.cause?.code!=='ECONNREFUSED')throw e;}await start();for(let n=0;n<60;n++){try{const value=await get(url);if(!valid(value))throw Error('Unexpected service identity');return;}catch(e){if(e.cause?.code!=='ECONNREFUSED')throw e;}await delay(200);}throw Error('Service startup timed out');}
@@ -49,7 +49,8 @@ const url=`http://127.0.0.1:8790/#${tab}`;let layout=null;
 if(!args.includes('--no-view')){
  const chrome=path.join(process.env.PROGRAMFILES,'Google/Chrome/Application/chrome.exe'),profile=path.join(root,'runtime/studio-browser');
  const existing=await exec('powershell.exe',['-NoProfile','-Command',"@(Get-Process chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -in @('Odradek Studio','Odradek Studio - Google Chrome') }).Count"],{windowsHide:true});
- if(Number(existing.stdout.trim())===0){await fs.writeFile(path.join(root,'runtime/studio-launch.json'),JSON.stringify({id:randomUUID(),tab})+'\n');const child=spawn(chrome,[`--app=${url}`,`--user-data-dir=${profile}`],{detached:true,stdio:'ignore',windowsHide:false});await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();}
+ await fs.writeFile(path.join(root,'runtime/studio-launch.json'),JSON.stringify({id:randomUUID(),tab})+'\n');
+ if(Number(existing.stdout.trim())===0){const child=spawn(chrome,[`--app=${url}`,`--user-data-dir=${profile}`],{detached:true,stdio:'ignore',windowsHide:false});await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();}
  let lastError;for(let i=0;i<20;i++){try{const result=await exec('powershell.exe',['-NoProfile','-File',path.join(root,'tools/studio-layout.ps1')],{windowsHide:true,timeout:10000});layout=JSON.parse(result.stdout);break;}catch(e){lastError=e;}await delay(300);}if(!layout)throw lastError;
 }
 console.log(JSON.stringify({url,layout,cameraError,jointPreviewError,connection,connectionError,offline:args.includes('--offline'),hardwareConnectedByLauncher:connection?.connected===true&&connection.reused===false,commandsSent:0},null,2));

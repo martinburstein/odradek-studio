@@ -13,6 +13,8 @@ test('workspace bridge accepts only its owning main frame and named Studio navig
  assert.equal(trustedFrame({...event,senderFrame:{url:contents.mainFrame.url}},contents,'http://127.0.0.1:5291'),false);
  assert.equal(trustedFrame(event,contents,'http://127.0.0.1:8790'),false);
  assert.equal(selectScript('sync'),'document.documentElement.dataset.labView="sync";document.getElementById("show-live")?.click();');
+ assert.equal(selectScript('home'),'document.documentElement.dataset.labView="home";document.getElementById("home-button")?.click();');
+ assert.ok(MODES.includes('home'));
  assert.equal(selectScript('http://evil.invalid/'),null);
  assert.deepEqual(dockBounds({x:-20,y:48,width:5000,height:900},[1280,850]),{x:0,y:48,width:1280,height:802});
  assert.equal(dockBounds({x:NaN,y:0,width:2,height:2},[1280,850]),null);
@@ -32,7 +34,7 @@ test('persistent Studio dock switches existing controls without a motion bridge'
  class View{constructor(options){this.options=options;this.webContents=new Contents();}setVisible(value){this.visible=value;}setBounds(value){this.bounds=value;}}
  const workspace=new Workspace({window:win,WebContentsView:View,ipcMain:ipc,path:require('node:path')});
  const request=(mode,bounds={x:660,y:48,width:620,height:802})=>ipc.emit('odradek:workspace',{sender:win.webContents,senderFrame:win.webContents.mainFrame},{mode,bounds});
- request('manual');assert.equal(workspace.view.webContents.getURL(),'http://127.0.0.1:8790/#presets');
+ request('manual');assert.equal(workspace.view.webContents.getURL(),'http://127.0.0.1:8790/#home');
  workspace.view.webContents.emit('did-finish-load');await new Promise(setImmediate);
  assert.deepEqual(workspace.view.webContents.scripts,[selectScript('manual')]);
  request('automatic');await new Promise(setImmediate);

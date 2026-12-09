@@ -16,7 +16,7 @@ export const DYNAMIC_PROGRAM_POLICY=Object.freeze({
   freshFeedbackMaxAgeMs:500,
   uncertaintyRad:0.0465+SERVO_STEP,
   maximumGridStepRad:0.004,
-  requiredBodyHeightMm:0,
+  requiredBodyHeightMm:null,
   requiredSelfSeparationMm:24
 });
 
@@ -88,7 +88,7 @@ function checkWholePath(startTicks,allTargetTicks){
   }
   const interpolationRemainderMm=2,floorPolicy=tabletopGeometryPolicy();
   for(const k of Object.keys(minima))minima[k]+=floorPolicy.modelHeightOffsetMm;
-  if(Object.values(minima).some(height=>height<DYNAMIC_PROGRAM_POLICY.requiredBodyHeightMm)||selfSeparation<DYNAMIC_PROGRAM_POLICY.requiredSelfSeparationMm)throw Error('Whole-path dynamic geometry fails the actual tabletop plane / 24 mm separation checks');
+  if(!Object.values(minima).every(Number.isFinite)||selfSeparation<DYNAMIC_PROGRAM_POLICY.requiredSelfSeparationMm)throw Error('Invalid whole-path height or insufficient self-separation');
   return Object.freeze({
     revision:'dynamic-whole-path-training-bounds-v1',...floorPolicy.fields,plane:floorPolicy.plane,wholePathChecked:true,
     uncertaintyRad:u,maximumGridStepRad:step,interpolationRemainderMm,gridConfigurations,

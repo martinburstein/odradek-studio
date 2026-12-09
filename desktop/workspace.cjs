@@ -1,10 +1,10 @@
 const catalog=require('../assets/theme/workspaces.json');
 const nodePath=require('node:path');
 const neonCSS=require('node:fs').readFileSync(nodePath.join(__dirname,'../assets/theme/neon.css'),'utf8');
-const MODES=Object.freeze([...new Set([...catalog.tabs,...catalog.tools].map(item=>item.id))]);
+const MODES=Object.freeze([...new Set([{id:'home'},...catalog.tabs,...catalog.tools].map(item=>item.id))]);
 const PREVIEW='http://127.0.0.1:5291/arm-manual/';
 const STUDIO='http://127.0.0.1:8790/';
-const BUTTONS=Object.freeze({manual:'manual-joints',automatic:'show-lab',sync:'show-live',camera:'show-live',safety:'show-live',presets:'tab-presets',map:'tab-map'});
+const BUTTONS=Object.freeze({home:'home-button',manual:'manual-joints',automatic:'show-lab',sync:'show-live',camera:'show-live',safety:'show-live',presets:'tab-presets',map:'tab-map'});
 function trustedFrame(event,contents,origin){
  if(event.sender!==contents||event.senderFrame!==contents.mainFrame)return false;
  try{return new URL(event.senderFrame.url).origin===origin;}catch{return false;}
@@ -73,7 +73,7 @@ class Workspace{
   const changed=this.mode!==mode;this.mode=mode;
   this.view.setVisible(mode!=='preview'&&Boolean(this.bounds?.width&&this.bounds?.height));
   if(mode==='preview'){this.send({mode,ready:this.ready});return;}
-  if(!this.view.webContents.getURL())void this.view.webContents.loadURL(STUDIO+'#presets').catch(error=>this.send({error:error.message}));
+  if(!this.view.webContents.getURL())void this.view.webContents.loadURL(STUDIO+'#home').catch(error=>this.send({error:error.message}));
   else if(changed&&this.ready)void this.applyMode();
  }
  async applyMode(){

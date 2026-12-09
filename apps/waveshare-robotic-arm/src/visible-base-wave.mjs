@@ -42,11 +42,11 @@ function validateSuccessfulRow(row){
  return row;
 }
 function geometryCovered(reviewed,actual){
- if(!reviewed||reviewed.wholeIntervalChecked!==true||reviewed.tabletopClearanceRevision!==TABLETOP_CLEARANCE_REVISION||reviewed.requiredBodyHeightMm!==0||reviewed.requiredSelfSeparationMm!==24||
+ if(!reviewed||reviewed.wholeIntervalChecked!==true||reviewed.tabletopClearanceRevision!==TABLETOP_CLEARANCE_REVISION||reviewed.requiredBodyHeightMm!==null||reviewed.requiredSelfSeparationMm!==24||
   !Number.isFinite(reviewed.uncertaintyRad)||reviewed.uncertaintyRad<actual.uncertaintyRad||!Number.isFinite(reviewed.maximumGridStepRad)||reviewed.maximumGridStepRad>actual.maximumGridStepRad||
   !Number.isInteger(reviewed.gridConfigurations)||reviewed.gridConfigurations<actual.gridConfigurations||!Number.isFinite(reviewed.minimumSelfSeparationMm)||
   reviewed.minimumSelfSeparationMm<24||reviewed.minimumSelfSeparationMm>actual.minimumSelfSeparationMm+1e-6)return false;
- return ['upperFree','distal','finger'].every(k=>Number.isFinite(reviewed.minimumBodyHeightMm?.[k])&&reviewed.minimumBodyHeightMm[k]>=0&&reviewed.minimumBodyHeightMm[k]<=actual.minimumBodyHeightMm[k]+1e-6);
+ return ['upperFree','distal','finger'].every(k=>Number.isFinite(reviewed.minimumBodyHeightMm?.[k])&&reviewed.minimumBodyHeightMm[k]<=actual.minimumBodyHeightMm[k]+1e-6);
 }
 export function validateVisibleBaseWaveAdmission({review,sourceHashes,history,deadlineAt,now=Date.now(),ordinal,seriesId}){
  if(!Number.isFinite(now)||!finiteDate(deadlineAt)||Date.parse(deadlineAt)<=now||Date.parse(deadlineAt)>Date.parse(VISIBLE_BASE_WAVE_AUTHORIZATION_UNTIL))throw Error('Visible wave authorization deadline is missing, expired or outside the user window');

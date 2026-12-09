@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {ABORT_REPAIR_REVISION,eligibleManualAbortRepair,validateManualAbortRepairPose,SHORTFALL_REPAIR_REVISION,eligibleManualShortfallRepair,validateManualShortfallRepairPose,CRASH_RECOVERY_REVISION,CRASH_RECOVERY_INSPECTIONS,CRASH_RECOVERY_INSTRUCTION,isCrashRecoveryAuthorization,crashRecoveryEnabled,eligibleCrashRecovery,validateCrashAuthorization} from './manual-crash-recovery.mjs';
-import {recordedTabletopFloor} from './training-envelope.mjs';
+import {recordedTabletopFloor,TABLETOP_CLEARANCE_REVISION} from './training-envelope.mjs';
 import {historyDigest,historyPrefix,isImmutableHistoryValue} from './movement-history-snapshot.mjs';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -155,7 +155,47 @@ function validateDirectStylusResetPose(row,pose){
  for(const joint of MANUAL_NAMES.filter(j=>j!=='gripper')){const anchor=row.plan.heldReference?.[joint]??row.plan.start[joint];if(Math.abs(pose[joint]-anchor)>recoveryEndpointToleranceRad(row,joint)+1e-9)throw Error('Stylus reset exceeds an original held-joint band');}
 }
 const normalSettledInspection=a=>a?.inspectionScope==='normal-tabletop';
+const trackpadRecovery=a=>a?.revision==='inspected-trackpad-teaching-v1';
+const TRACKPAD_INSPECTIONS=['operatorHandClear','quiet','onlyIntendedStylusContactOrClear'];
+function validateTrackpadPose(row,pose,authorization){
+ observedTicks(pose);
+ const last=row.result.observations.at(-1).joints;
+ validateManualFeedback(pose,row.plan,row.plan.endpointTolerancePolicy);
+ for(const joint of MANUAL_NAMES){
+  const anchor=joint==='shoulder'?row.plan.target[joint]:row.plan.start[joint];
+  if(Math.abs(pose[joint]-anchor[joint])>recoveryEndpointToleranceRad(row,joint)+1e-9||
+     Math.abs(pose[joint]-last[joint])>3*SERVO_STEP+1e-9||
+     Math.abs(pose[joint]-authorization.expectedObserved[joint])>SERVO_STEP+1e-9)
+   throw Error('Pose left the reviewed trackpad contact position');
+ }
+}
+function validateTrackpadAuthorization(row,a,now){
+ const p=row.plan,r=row.result,s=r?.observations,dispatch=Date.parse(row.dispatchedAt),finish=Date.parse(row.finishedAt);
+ const issued=Date.parse(a.issuedAt),expires=Date.parse(a.expiresAt);
+ if(row.mode!=='serial'||row.state!=='blocked'||row.manual?.phase!=='qualified'||p?.experiment!==MANUAL_REVISION||
+    p.movementJoint!=='shoulder'||row.move?.joint!=='shoulder'||p.heldTolerancePolicy!==MANUAL_DIRECT_HELD_POLICY||
+    p.startPolicy!=='operator-current-pose-v1'||p.commands||p.command?.T!==101||p.command.joint!==2||
+    p.envelope?.tabletopClearanceRevision!=='direct-manual-tabletop-measurement-v1'||
+    row.dispatchAttempt?.status!=='may-have-been-sent'||r?.error!=='Manual joint has not settled'||r.outcome!=='uncertain'||
+    !r.requiresReconciliation||r.cleanupVerified!==true||row.poseRecovery||row.resetRecovery||row.reconciliation||
+    !Array.isArray(s)||s.length<10||!Number.isFinite(dispatch)||!Number.isFinite(finish)||finish<=dispatch||
+    a.commandId!==row.id||a.originalRowSHA256!==manualOriginalDigest(row)||a.originalConfigSHA256!==row.configDigest||
+    !/^[a-f0-9]{64}$/.test(a.historySHA256)||!Number.isFinite(issued)||!Number.isFinite(expires)||
+    issued<finish||issued>now||now>=expires||expires<=issued||expires-issued>900000)
+  throw Error('Exact reviewed unsettled shoulder contact move required');
+ observedTicks(a.expectedObserved);
+ let previous=dispatch;
+ for(const sample of s){
+  const at=Date.parse(sample.observedAt);
+  if(sample.source!=='hardware'||!Number.isFinite(at)||at<=previous||at-previous>500||at>finish)throw Error('Original teaching feedback was interrupted');
+  validateManualFeedback(sample.joints,p,p.endpointTolerancePolicy);assertLiftHealth(sample.health);previous=at;
+ }
+ if(!Number.isFinite(p.observationWindowMs)||previous-dispatch<p.observationWindowMs)throw Error('Incomplete original teaching window');
+ validateTrackpadPose(row,a.expectedObserved,a);
+ return a;
+}
 export function validateSettledEndpointAuthorization(row,a,now=Date.now()){
+ if(trackpadRecovery(a))return validateTrackpadAuthorization(row,a,now);
  if(cardboardRecoveryRow(row)!==cardboardSettled(a))throw Error('Cardboard recovery requires its exact stationary contact inspection scope');
  if(cardboardSettled(a)&&(a.noAutomaticRetry!==true||a.noMotionCommandIssued!==true))throw Error('Cardboard recovery never replays a movement');
  if(stylusNoResponse(row)&&!loadedStylusSettled(a))throw Error('Nonresponsive stylus inspection requires the loaded free-air scope');
@@ -199,6 +239,7 @@ export function validateCompletedRecoveryAuthorization(row,a,now=Date.now()){
 }
 function withinRecoveryWindow(row,pose,completedAuthorization,settledPrior){
  observedTicks(pose);
+ if(trackpadRecovery(completedAuthorization))return validateTrackpadPose(row,pose,completedAuthorization);
  if(isCrashRecoveryAuthorization(completedAuthorization)){
   if(eligibleManualAbortRepair(row))return validateManualAbortRepairPose(row,pose);
   if(eligibleManualShortfallRepair(row))return validateManualShortfallRepairPose(row,pose);
@@ -237,6 +278,17 @@ function validateSamples(row,samples,completedAuthorization){
  if(last-first<30000)throw Error('Manual recovery stationary window is incomplete');
  return {duration:last-first,observed:{...samples.at(-1).joints}};
 }
+// A stationary crash inspection may reuse the same reviewed forearm bounds
+// as the interrupted direct shoulder click. Other historical proofs use their original geometry.
+function usesDirectTravelSlabs(row){
+ const joint=row?.move?.joint;
+ return MANUAL_NAMES.includes(joint)&&row.plan?.movementJoint===joint&&
+  row.plan.heldTolerancePolicy===MANUAL_DIRECT_HELD_POLICY&&row.plan.envelope?.forearmBoundsRevision==='vendor-upper-forearm-slabs-v2';
+}
+function usesShoulderSlabs(row){
+ return row?.move?.joint==='shoulder'&&row.plan?.movementJoint==='shoulder'&&
+   row.plan.heldTolerancePolicy===MANUAL_DIRECT_HELD_POLICY&&row.plan.envelope?.forearmBoundsRevision==='vendor-forearm-slabs-v1';
+}
 const inspectedRecoveryCache=new WeakMap();
 export function isInspectedManualRecovery(row){
  const immutable=isImmutableHistoryValue(row),now=Date.now(),checkedAt=immutable?inspectedRecoveryCache.get(row):undefined;
@@ -250,7 +302,7 @@ export function isInspectedManualRecovery(row){
 function validateInspectedManualRecovery(row){
  try{
   const r=row?.manualRecovery;if(!r||!Number.isFinite(Date.parse(r.inspectedAt))||Date.parse(r.inspectedAt)>Date.now())return false;const original={...row};delete original.manualRecovery;
-  const cancelled=!isCrashRecoveryAuthorization(r.intentAuthorization)&&eligibleManualCancelled(original),intent=eligibleManualIntent(original)||(isCrashRecoveryAuthorization(r.intentAuthorization)&&(eligibleManualShortfallRepair(original)||eligibleManualAbortRepair(original))),completed=eligibleManualCompleted(original),settled=!isCrashRecoveryAuthorization(r.intentAuthorization)&&eligibleManualSettledEndpoint(original),restartedTimeout=eligibleManualTimeout(original)&&isManualTimeoutRestartAuthorization(r.timeoutAuthorization),inspectionKeys=cancelled?CANCELLED_GRIPPER_INSPECTIONS:(settled&&cardboardSettled(r.settledEndpointAuthorization)||completed&&cardboardCompletedAuthorization(r.completedAuthorization))?CARDBOARD_RECOVERY_INSPECTIONS:settled&&(directStylusReset(r.settledEndpointAuthorization)||loadedStylusSettled(r.settledEndpointAuthorization))?DIRECT_STYLUS_RESET_INSPECTIONS:settled&&isManualSettledRestartAuthorization(r.settledEndpointAuthorization)?MANUAL_SETTLED_RESTART_INSPECTIONS:restartedTimeout||completed&&isManualRestartAuthorization(r.completedAuthorization)?MANUAL_RESTART_INSPECTIONS:(settled&&normalSettledInspection(r.settledEndpointAuthorization)||completed&&pairedCompletedAuthorization(r.completedAuthorization))?MANUAL_RECOVERY_INSPECTIONS:settled||completed&&currentPoseAuthorization(r.completedAuthorization)?MANUAL_TEST_CONFIRMATIONS:intent?(isCrashRecoveryAuthorization(r.intentAuthorization)?CRASH_RECOVERY_INSPECTIONS:MANUAL_CONFIRMATIONS):MANUAL_RECOVERY_INSPECTIONS;
+  const cancelled=!isCrashRecoveryAuthorization(r.intentAuthorization)&&eligibleManualCancelled(original),intent=eligibleManualIntent(original)||(isCrashRecoveryAuthorization(r.intentAuthorization)&&(eligibleManualShortfallRepair(original)||eligibleManualAbortRepair(original))),completed=eligibleManualCompleted(original),settled=!isCrashRecoveryAuthorization(r.intentAuthorization)&&(eligibleManualSettledEndpoint(original)||trackpadRecovery(r.settledEndpointAuthorization)),restartedTimeout=eligibleManualTimeout(original)&&isManualTimeoutRestartAuthorization(r.timeoutAuthorization),inspectionKeys=trackpadRecovery(r.settledEndpointAuthorization)?TRACKPAD_INSPECTIONS:cancelled?CANCELLED_GRIPPER_INSPECTIONS:(settled&&cardboardSettled(r.settledEndpointAuthorization)||completed&&cardboardCompletedAuthorization(r.completedAuthorization))?CARDBOARD_RECOVERY_INSPECTIONS:settled&&(directStylusReset(r.settledEndpointAuthorization)||loadedStylusSettled(r.settledEndpointAuthorization))?DIRECT_STYLUS_RESET_INSPECTIONS:settled&&isManualSettledRestartAuthorization(r.settledEndpointAuthorization)?MANUAL_SETTLED_RESTART_INSPECTIONS:restartedTimeout||completed&&isManualRestartAuthorization(r.completedAuthorization)?MANUAL_RESTART_INSPECTIONS:(settled&&normalSettledInspection(r.settledEndpointAuthorization)||completed&&pairedCompletedAuthorization(r.completedAuthorization))?MANUAL_RECOVERY_INSPECTIONS:settled||completed&&currentPoseAuthorization(r.completedAuthorization)?MANUAL_TEST_CONFIRMATIONS:intent?(isCrashRecoveryAuthorization(r.intentAuthorization)?CRASH_RECOVERY_INSPECTIONS:MANUAL_CONFIRMATIONS):MANUAL_RECOVERY_INSPECTIONS;
   if(intent){const a=r.intentAuthorization;if(r.revision!==(eligibleManualAbortRepair(original)?ABORT_REPAIR_REVISION:eligibleManualShortfallRepair(original)?SHORTFALL_REPAIR_REVISION:'observed-manual-intent-v1')||r.priorDispatch!=='unknown'||r.priorOutcome!=='unknown'||a?.commandId!==row.id||a.originalRowSHA256!==manualOriginalDigest(row)||typeof a.sourceInstruction!=='string'||a.sourceInstruction.length<30||!Number.isFinite(Date.parse(a.issuedAt))||!Number.isFinite(Date.parse(a.expiresAt))||Date.parse(a.expiresAt)<=Date.parse(a.issuedAt)||Date.parse(r.inspectedAt)>=Date.parse(a.expiresAt)||Date.parse(r.observations?.[0]?.observedAt)<Date.parse(a.issuedAt))return false;}
   if(intent&&isCrashRecoveryAuthorization(r.intentAuthorization)){validateCrashAuthorization(original,r.intentAuthorization,Date.parse(r.inspectedAt));if((eligibleManualShortfallRepair(original)||eligibleManualAbortRepair(original))&&r.originalEndpointAccepted!==false)return false;}
   else if(completed){if(r.revision!=='observed-manual-completed-v1')return false;validateCompletedRecoveryAuthorization(original,r.completedAuthorization,Date.parse(r.inspectedAt));if(Date.parse(r.observations?.[0]?.observedAt)<Date.parse(r.completedAuthorization.issuedAt))return false;}
@@ -265,8 +317,22 @@ function validateInspectedManualRecovery(row){
   if(r.displacementAuthorization){validateDisplacementRecoveryReview(original,r.displacementAuthorization,Date.parse(r.inspectedAt));if(Date.parse(r.observations?.[0]?.observedAt)<Date.parse(r.displacementAuthorization.issuedAt))return false;}
   if(r.disposition!=='accept-current-pose-for-new-manual-request'||r.originalRowSHA256!==manualOriginalDigest(row)||r.reviewId!==row.manual.reviewId||r.cause!=='unknown'||r.noMotionCommandIssued!==true||r.preciseArrival!==false||Object.keys(r.inspection??{}).sort().join(',')!==[...inspectionKeys].sort().join(',')||!inspectionKeys.every(k=>r.inspection?.[k]===true)||!Number.isFinite(Date.parse(r.inspectedAt))||!r.owner||!/^[a-f0-9]{64}$/.test(r.configDigest??'')||!/^[a-f0-9]{64}$/.test(r.reviewSHA256??'')||!r.sourceHashes)return false;
   const proof=validateSamples(original,r.observations,restartedTimeout||cancelled?r.timeoutAuthorization:completed?r.completedAuthorization:settled?r.settledEndpointAuthorization:r.displacementAuthorization??(isCrashRecoveryAuthorization(r.intentAuthorization)?r.intentAuthorization:undefined));
+  if(trackpadRecovery(r.settledEndpointAuthorization)){
+   if(!settled||r.originalEndpointAccepted!==false)return false;
+   const pose=r.settledEndpointAuthorization.expectedObserved;
+   const geometry=manualEnvelope(pose,pose);
+   return calibrationDigest(geometry)===calibrationDigest(r.geometry)&&r.observationDurationMs===proof.duration&&
+    r.observationCount===r.observations.length&&Date.parse(r.inspectedAt)>=Date.parse(r.observations.at(-1).observedAt)&&
+    MANUAL_NAMES.every(k=>r.observed?.[k]===proof.observed[k])&&Number.isFinite(r.modelAgreementMm)&&r.modelAgreementMm<=1&&r.modelAgreementMm>=0;
+  }
+  const shoulderCrash=isCrashRecoveryAuthorization(r.intentAuthorization)&&(usesShoulderSlabs(original)||usesDirectTravelSlabs(original));
+  if(shoulderCrash){
+   const expectedGeometry=manualEnvelope(proof.observed,proof.observed,{directShoulder:true,directTravel:usesDirectTravelSlabs(original)});
+   if(calibrationDigest(expectedGeometry)!==calibrationDigest(r.geometry))return false;
+  }else if(r.geometry?.forearmBoundsRevision!==undefined)return false;
   const floor=recordedTabletopFloor(r.geometry);
-  return floor!==null&&r.observationDurationMs===proof.duration&&r.observationCount===r.observations.length&&Date.parse(r.inspectedAt)>=Date.parse(r.observations.at(-1).observedAt)&&MANUAL_NAMES.every(k=>r.observed?.[k]===proof.observed[k])&&r.geometry?.revision===MANUAL_REVISION&&r.geometry.requiredBodyHeightMm===floor&&r.geometry.requiredSelfSeparationMm===24&&Object.values(r.geometry.minimumBodyHeightMm??{}).length===4&&Object.values(r.geometry.minimumBodyHeightMm).every(h=>h>=floor)&&r.geometry.minimumSelfSeparationMm>=24&&r.modelAgreementMm<=1&&r.modelAgreementMm>=0;
+  const reportOnly=row.plan?.envelope?.tabletopClearanceRevision===TABLETOP_CLEARANCE_REVISION&&r.geometry?.tabletopClearanceRevision===TABLETOP_CLEARANCE_REVISION&&r.geometry.requiredBodyHeightMm===null;
+  return (floor!==null||reportOnly)&&r.observationDurationMs===proof.duration&&r.observationCount===r.observations.length&&Date.parse(r.inspectedAt)>=Date.parse(r.observations.at(-1).observedAt)&&MANUAL_NAMES.every(k=>r.observed?.[k]===proof.observed[k])&&r.geometry?.revision===MANUAL_REVISION&&r.geometry.requiredBodyHeightMm===floor&&r.geometry.requiredSelfSeparationMm===24&&Object.values(r.geometry.minimumBodyHeightMm??{}).length===4&&Object.values(r.geometry.minimumBodyHeightMm).every(h=>Number.isFinite(h)&&(reportOnly||h>=floor))&&r.geometry.minimumSelfSeparationMm>=24&&r.modelAgreementMm<=1&&r.modelAgreementMm>=0;
  }catch{return false;}
 }
 export function completedRecoveryHistoryMatches(row,history){
@@ -292,12 +358,13 @@ export async function recoverManualPose(m,input,admission,validatePrefix,{selfSe
    if(selfServiceCrash&&(!crashRecoveryEnabled(config)||!(eligibleCrashRecovery(row)||eligibleManualShortfallRepair(row)||eligibleManualAbortRepair(row))))throw Error('This hold is outside local crash recovery; no records were cleared');
    const crashIssued=Date.now();
    const crashAuthorization=selfServiceCrash?{revision:CRASH_RECOVERY_REVISION,commandId:row.id,originalRowSHA256:manualOriginalDigest(row),historySHA256,sourceInstruction:CRASH_RECOVERY_INSTRUCTION,issuedAt:new Date(crashIssued).toISOString(),expiresAt:new Date(crashIssued+120000).toISOString()}:null;
-   const cancelled=!selfServiceCrash&&eligibleManualCancelled(row),timeout=!selfServiceCrash&&eligibleManualTimeout(row),intent=eligibleManualIntent(row)||(selfServiceCrash&&(eligibleManualShortfallRepair(row)||eligibleManualAbortRepair(row))),completed=eligibleManualCompleted(row),settled=!selfServiceCrash&&eligibleManualSettledEndpoint(row),displaced=eligibleManualRecovery(row)&&Boolean(config.manualReview?.displacementRecovery),authorization=displaced?config.manualReview.displacementRecovery:timeout?config.manualReview?.timeoutRecovery:intent?(crashAuthorization??config.manualReview?.intentRecovery):completed?config.manualReview?.completedPoseRecovery:settled?config.manualReview?.settledEndpointRecovery:null,restartedTimeout=timeout&&isManualTimeoutRestartAuthorization(authorization),inspectionKeys=cancelled?CANCELLED_GRIPPER_INSPECTIONS:(settled&&cardboardSettled(authorization)||completed&&cardboardCompletedAuthorization(authorization))?CARDBOARD_RECOVERY_INSPECTIONS:settled&&(directStylusReset(authorization)||loadedStylusSettled(authorization))?DIRECT_STYLUS_RESET_INSPECTIONS:settled&&isManualSettledRestartAuthorization(authorization)?MANUAL_SETTLED_RESTART_INSPECTIONS:restartedTimeout||completed&&isManualRestartAuthorization(authorization)?MANUAL_RESTART_INSPECTIONS:(settled&&normalSettledInspection(authorization)||completed&&pairedCompletedAuthorization(authorization))?MANUAL_RECOVERY_INSPECTIONS:settled||completed&&currentPoseAuthorization(authorization)?MANUAL_TEST_CONFIRMATIONS:intent?(isCrashRecoveryAuthorization(authorization)?CRASH_RECOVERY_INSPECTIONS:MANUAL_CONFIRMATIONS):MANUAL_RECOVERY_INSPECTIONS;
+   const trackpad=!selfServiceCrash&&trackpadRecovery(config.manualReview?.settledEndpointRecovery)&&config.manualReview.settledEndpointRecovery.commandId===row?.id;
+   const cancelled=!selfServiceCrash&&eligibleManualCancelled(row),timeout=!selfServiceCrash&&eligibleManualTimeout(row),intent=eligibleManualIntent(row)||(selfServiceCrash&&(eligibleManualShortfallRepair(row)||eligibleManualAbortRepair(row))),completed=eligibleManualCompleted(row),settled=trackpad||(!selfServiceCrash&&eligibleManualSettledEndpoint(row)),displaced=eligibleManualRecovery(row)&&Boolean(config.manualReview?.displacementRecovery),authorization=displaced?config.manualReview.displacementRecovery:timeout?config.manualReview?.timeoutRecovery:intent?(crashAuthorization??config.manualReview?.intentRecovery):completed?config.manualReview?.completedPoseRecovery:settled?config.manualReview?.settledEndpointRecovery:null,restartedTimeout=timeout&&isManualTimeoutRestartAuthorization(authorization),inspectionKeys=trackpad?TRACKPAD_INSPECTIONS:cancelled?CANCELLED_GRIPPER_INSPECTIONS:(settled&&cardboardSettled(authorization)||completed&&cardboardCompletedAuthorization(authorization))?CARDBOARD_RECOVERY_INSPECTIONS:settled&&(directStylusReset(authorization)||loadedStylusSettled(authorization))?DIRECT_STYLUS_RESET_INSPECTIONS:settled&&isManualSettledRestartAuthorization(authorization)?MANUAL_SETTLED_RESTART_INSPECTIONS:restartedTimeout||completed&&isManualRestartAuthorization(authorization)?MANUAL_RESTART_INSPECTIONS:(settled&&normalSettledInspection(authorization)||completed&&pairedCompletedAuthorization(authorization))?MANUAL_RECOVERY_INSPECTIONS:settled||completed&&currentPoseAuthorization(authorization)?MANUAL_TEST_CONFIRMATIONS:intent?(isCrashRecoveryAuthorization(authorization)?CRASH_RECOVERY_INSPECTIONS:MANUAL_CONFIRMATIONS):MANUAL_RECOVERY_INSPECTIONS;
    const intentGate=()=>{if(intent&&(!authorization||authorization.commandId!==row.id||authorization.originalRowSHA256!==manualOriginalDigest(row)||typeof authorization.sourceInstruction!=='string'||authorization.sourceInstruction.length<30||!Number.isFinite(Date.parse(authorization.issuedAt))||Date.parse(authorization.issuedAt)>Date.now()||!Number.isFinite(Date.parse(authorization.expiresAt))||Date.now()>=Date.parse(authorization.expiresAt)))throw Error('Exact current intent recovery authorization required');};
    const completedGate=()=>{
     if(displaced){validateDisplacementRecoveryReview(row,authorization);if(authorization.historySHA256!==historySHA256)throw Error('Displacement recovery history changed');}
     if(timeout){validateTimeoutRecoveryReview(row,authorization);if(authorization.historySHA256!==historySHA256)throw Error('Timeout recovery history changed');}
-    if(completed||settled){if(settled){if(!normalSettledInspection(authorization)&&!directStylusReset(authorization)&&!loadedStylusSettled(authorization)&&!config.manualTestWindow)throw Error('Settled endpoint qualification requires a current finite test window');if((normalSettledInspection(authorization)||directStylusReset(authorization)||loadedStylusSettled(authorization))&&config.manualTestWindow)throw Error('Normal tabletop recovery cannot use a legacy sector window');validateSettledEndpointAuthorization(row,authorization);}else validateCompletedRecoveryAuthorization(row,authorization);if(authorization.historySHA256!==historySHA256)throw Error('Completed recovery history changed');}
+    if(completed||settled){if(settled){if(!trackpad&&!normalSettledInspection(authorization)&&!directStylusReset(authorization)&&!loadedStylusSettled(authorization)&&!config.manualTestWindow)throw Error('Settled endpoint qualification requires a current finite test window');if((normalSettledInspection(authorization)||directStylusReset(authorization)||loadedStylusSettled(authorization))&&config.manualTestWindow)throw Error('Normal tabletop recovery cannot use a legacy sector window');validateSettledEndpointAuthorization(row,authorization);}else validateCompletedRecoveryAuthorization(row,authorization);if(authorization.historySHA256!==historySHA256)throw Error('Completed recovery history changed');}
    };
    if(!config.manualReview||config.profile.phase!=='qualified'||(!eligibleManualRecovery(row)&&!timeout&&!intent&&!completed&&!settled)||row.id!==input.commandId||row.manual.reviewId!==config.manualReview.id||manualOriginalDigest(row)!==input.originalRowSHA256)throw Error('Only the latest qualified manual position-change hold is eligible');
    if(Object.keys(input.inspection).sort().join(',')!==[...inspectionKeys].sort().join(',')||!inspectionKeys.every(k=>input.inspection[k]===true))throw Error('Current inspection confirmations required');
@@ -311,7 +378,8 @@ export async function recoverManualPose(m,input,admission,validatePrefix,{selfSe
     currentCleanup={verified:true,physicalStopVerified:false,checkedAt:new Date().toISOString(),outstandingOperations:0,generation:c.generation};
    }
    const expected=await m.fresh(abort.signal);withinRecoveryWindow(row,expected,restartedTimeout||cancelled||completed||settled||displaced||selfServiceCrash?authorization:undefined);
-   const geometry=manualEnvelope(completed&&!isManualRestartAuthorization(authorization)?row.result.observed:expected,expected),cart=forwardKinematics(expected,OFFSET_MODEL_REVISION),modelAgreementMm=c.firmwareCartesian?Math.hypot(...['x','y','z'].map(k=>cart[k]-c.firmwareCartesian[k])):Infinity;
+   const shoulderCrash=selfServiceCrash&&(usesShoulderSlabs(row)||usesDirectTravelSlabs(row));
+   const geometry=trackpad?manualEnvelope(authorization.expectedObserved,authorization.expectedObserved):manualEnvelope(completed&&!isManualRestartAuthorization(authorization)?row.result.observed:expected,expected,{enforceZero:row.plan?.envelope?.tabletopClearanceRevision!==TABLETOP_CLEARANCE_REVISION,directShoulder:shoulderCrash,directTravel:shoulderCrash&&usesDirectTravelSlabs(row)}),cart=forwardKinematics(expected,OFFSET_MODEL_REVISION),modelAgreementMm=c.firmwareCartesian?Math.hypot(...['x','y','z'].map(k=>cart[k]-c.firmwareCartesian[k])):Infinity;
    if(!Number.isFinite(modelAgreementMm)||modelAgreementMm>1)throw Error('Current geometry disagrees with firmware');
    let first=null,last=null;
    do{
@@ -323,7 +391,7 @@ export async function recoverManualPose(m,input,admission,validatePrefix,{selfSe
     if(last-first<30000||samples.length<100)await delay(150,undefined,{signal:abort.signal});
    }while(last-first<30000||samples.length<100);
    if((await m.physicalConfig()).digest!==config.digest||calibrationDigest(await m.history())!==historySHA256)throw Error('Manual recovery configuration or history changed');
-   gate();intentGate();completedGate();row.manualRecovery={revision:timeout?'observed-manual-timeout-v1':intent?(eligibleManualAbortRepair(row)?ABORT_REPAIR_REVISION:eligibleManualShortfallRepair(row)?SHORTFALL_REPAIR_REVISION:'observed-manual-intent-v1'):completed?'observed-manual-completed-v1':settled?'observed-manual-settled-endpoint-v1':'inspected-manual-pose-v1',...(displaced?{displacementAuthorization:structuredClone(authorization)}:{}),...(timeout?{timeoutAuthorization:structuredClone(authorization),currentCleanup,priorOutcome:'unknown',originalCleanupVerified:row.result.cleanupVerified}:{}),...(selfServiceCrash&&(eligibleManualShortfallRepair(row)||eligibleManualAbortRepair(row))?{originalEndpointAccepted:false}:{}),...(intent?{intentAuthorization:structuredClone(authorization),priorDispatch:'unknown',priorOutcome:'unknown'}:{}),...(completed?{completedAuthorization:structuredClone(authorization)}:{}),...(settled?{settledEndpointAuthorization:structuredClone(authorization),originalEndpointAccepted:false}:{}),disposition:'accept-current-pose-for-new-manual-request',originalRowSHA256:input.originalRowSHA256,reviewId:config.manualReview.id,reviewSHA256:config.profile.review.sha256,configDigest:config.digest,sourceHashes:config.manualReview.sourceHashes,owner:input.owner,inspectedAt:new Date().toISOString(),inspection:{...input.inspection},note:input.note,cause:'unknown',observations:samples,observed:{...samples.at(-1).joints},observationDurationMs:last-first,observationCount:samples.length,geometry,modelAgreementMm,preciseArrival:false,noMotionCommandIssued:true};
+   gate();intentGate();completedGate();row.manualRecovery={revision:timeout?'observed-manual-timeout-v1':intent?(eligibleManualAbortRepair(row)?ABORT_REPAIR_REVISION:eligibleManualShortfallRepair(row)?SHORTFALL_REPAIR_REVISION:'observed-manual-intent-v1'):completed?'observed-manual-completed-v1':settled?'observed-manual-settled-endpoint-v1':'inspected-manual-pose-v1',...(displaced?{displacementAuthorization:structuredClone(authorization)}:{}),...(timeout?{timeoutAuthorization:structuredClone(authorization),currentCleanup,priorOutcome:'unknown',originalCleanupVerified:row.result.cleanupVerified}:{}),...(selfServiceCrash&&(eligibleManualShortfallRepair(row)||eligibleManualAbortRepair(row))?{originalEndpointAccepted:false}:{}),...(intent?{intentAuthorization:structuredClone(authorization),priorDispatch:'unknown',priorOutcome:'unknown'}:{}),...(completed?{completedAuthorization:structuredClone(authorization)}:{}),...(settled?{settledEndpointAuthorization:structuredClone(authorization),originalEndpointAccepted:false}:{}),disposition:'accept-current-pose-for-new-manual-request',originalRowSHA256:input.originalRowSHA256,reviewId:config.manualReview.id,reviewSHA256:config.profile.review.sha256,configDigest:config.digest,sourceHashes:config.manualReview.sourceHashes,owner:input.owner,inspectedAt:new Date().toISOString(),inspection:{...input.inspection},note:input.note,cause:'unknown',observations:samples,observed:{...samples.at(-1).joints},observationDurationMs:last-first,observationCount:samples.length,geometry:shoulderCrash?manualEnvelope(samples.at(-1).joints,samples.at(-1).joints,{directShoulder:true,directTravel:usesDirectTravelSlabs(row)}):geometry,modelAgreementMm,preciseArrival:false,noMotionCommandIssued:true};
    if(!isInspectedManualRecovery(row))throw Error('Manual recovery proof failed validation');
    const sources=await manualSources();if(calibrationDigest(sources)!==calibrationDigest(config.manualReview.sourceHashes))throw Error('Manual recovery source changed');
    await m.save(history,()=>{

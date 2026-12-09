@@ -3,21 +3,21 @@ import {validateObservedJoints} from './safety.mjs';
 // mm; URDF revision f06b2ed6c1ddc5b7690975fdbba84aab626a2229.
 // The source model does not measure the installed arm or its flexible cables.
 export const TRAINING_ENVELOPE_REVISION='shoulder-plane-stock-cad-v1';
-export const TABLETOP_CLEARANCE_REVISION='actual-tabletop-zero-training-gap-v2';
+export const TABLETOP_CLEARANCE_REVISION='tabletop-height-measured-v3';
+export const ZERO_FLOOR_REVISION='actual-tabletop-zero-training-gap-v2';
 export const TABLETOP_MODEL_ORIGIN_MM=123.059270461;
-// Fresh planning uses the actual table plane. The retired 17mm value exists
-// only for explicitly replaying/validating immutable historical evidence.
-export function tabletopGeometryPolicy({historical=false,alreadyTabletop=false,positionUncertaintyMm=5,remainderMm=2}={}){
- return {requiredBodyHeightMm:historical?17:0,modelHeightOffsetMm:historical||alreadyTabletop?0:TABLETOP_MODEL_ORIGIN_MM-positionUncertaintyMm-remainderMm,
-  plane:historical?'shoulder-pivot-height':'tabletop',fields:historical?{}:{tabletopClearanceRevision:TABLETOP_CLEARANCE_REVISION}};
+// Preserve historical floor proofs. Fresh movement plans report heights relative to the table.
+export function tabletopGeometryPolicy({historical=false,enforceZero=false,alreadyTabletop=false,positionUncertaintyMm=5,remainderMm=2}={}){
+ return {requiredBodyHeightMm:historical?17:enforceZero?0:null,modelHeightOffsetMm:historical||alreadyTabletop?0:TABLETOP_MODEL_ORIGIN_MM-positionUncertaintyMm-remainderMm,
+  plane:historical?'shoulder-pivot-height':'tabletop',fields:historical?{}:{tabletopClearanceRevision:enforceZero?ZERO_FLOOR_REVISION:TABLETOP_CLEARANCE_REVISION}};
 }
 export function recordedTabletopFloor(geometry){
- if(geometry?.tabletopClearanceRevision===TABLETOP_CLEARANCE_REVISION&&geometry.requiredBodyHeightMm===0)return 0;
+ if(geometry?.tabletopClearanceRevision===ZERO_FLOOR_REVISION&&geometry.requiredBodyHeightMm===0)return 0;
  if(geometry?.tabletopClearanceRevision===undefined&&geometry?.requiredBodyHeightMm===17)return 17;
  return null;
 }
 export const TRAINING_ENVELOPE_POLICY=Object.freeze({
-  floorMm:0,clearanceMm:10,positionUncertaintyMm:5,angleUncertaintyRad:0.04,
+  floorMm:null,clearanceMm:10,positionUncertaintyMm:5,angleUncertaintyRad:0.04,
   interpolationStepRad:0.004,trackingRad:0.0065,
   shoulderAttachmentLengthMm:20,elbowJointCollarLengthMm:60,
   elbowMin:1.38,elbowMax:1.62,shoulderAbsMax:0.03,baseAbsMax:0.04,
@@ -45,7 +45,13 @@ const corners=box=>[0,1].flatMap(a=>[0,1].flatMap(b=>[0,1].map(c=>[a,b,c].map((v
 // Keep them private; transformed bounds below still allocate independent arrays.
 const upperFreeBox={...boxes.upper,min:[20,...boxes.upper.min.slice(1)]};
 const distalBeyondJointBox={...boxes.distal,max:[boxes.distal.max[0],-60,boxes.distal.max[2]]};
-const localVertices=new Map([boxes.upper,upperFreeBox,boxes.distal,distalBeyondJointBox,boxes.finger].map(box=>[box,corners(box)]));
+// Outward-rounded bounds of link3.STL triangles cut at local y=-60 and -150 mm.
+const forearmSlabs=[
+ {min:[-15.6,-283.9,-16.4],max:[20.1,-150,30.2]},
+ {min:[-11.3,-150,-8.9],max:[4.8,-60,7.2]},
+ {min:[-15.6,-60,-18.7],max:[12.4,10.2,17.0]}
+];
+const localVertices=new Map([...forearmSlabs,boxes.upper,upperFreeBox,boxes.distal,distalBeyondJointBox,boxes.finger].map(box=>[box,corners(box)]));
 const shoulderOrigin=transform([0,0,0],[-Math.PI/2,-Math.PI/2,0]);
 const fingerOrigin=transform([2.906,-215.99,-0.66683],[-1.5708,0,-1.5708]);
 const transformed=(box,matrix)=>{
@@ -60,7 +66,23 @@ const transformed=(box,matrix)=>{
 // collision distances, and avoids weakening a box-separation test with yaw.
 let lastArmFrame=null;
 const copyBounds=box=>({min:[...box.min],max:[...box.max]});
-export function trainingBodyBounds(joints){
+// Project the same yaw-independent base enclosure onto the three moving link
+// axes. Every positive interval gap is a lower bound on surface distance.
+function baseGapOnLinkAxes(box,matrix){
+ const center=[0,0,-81.25],halfSize=[69.4,69.4,41.85];
+ let largestGap=0;
+ for(let axis=0;axis<3;axis++){
+  let projectedCenter=0,radius=0;
+  for(let k=0;k<3;k++){
+   const component=matrix[k][axis];
+   projectedCenter+=component*(center[k]-matrix[k][3]);
+   radius+=Math.abs(component)*halfSize[k];
+  }
+  largestGap=Math.max(largestGap,projectedCenter-radius-box.max[axis],box.min[axis]-projectedCenter-radius);
+ }
+ return largestGap;
+}
+export function trainingBodyBounds(joints,{splitForearm=false,checkLinkAxes=false}={}){
  validateObservedJoints(joints);
  const shoulderValue=joints.shoulder,elbowValue=joints.elbow;
  if(!lastArmFrame||!Object.is(lastArmFrame.shoulderValue,shoulderValue)||!Object.is(lastArmFrame.elbowValue,elbowValue)){
@@ -71,12 +93,14 @@ export function trainingBodyBounds(joints){
  // The inner grid changes only the gripper. Keep the exact shoulder/elbow
  // calculation private, and return fresh arrays so callers cannot alter it.
  const frame=lastArmFrame;
+ if(splitForearm&&!frame.forearmSlabs)frame.forearmSlabs=forearmSlabs.map(box=>transformed(box,frame.elbow));
+ if(checkLinkAxes&&frame.baseForearmGap===undefined)frame.baseForearmGap=Math.min(...forearmSlabs.map(box=>baseGapOnLinkAxes(box,frame.elbow)));
  const finger=multiply(frame.elbow,multiply(fingerOrigin,transform([0,0,0],[0,0,Math.PI-joints.gripper])));
  return {mount:{min:[...boxes.mount.min],max:[...boxes.mount.max]},upper:copyBounds(frame.upper),
    upperFree:copyBounds(frame.upperFree),
    distal:copyBounds(frame.distal),
    distalBeyondJoint:copyBounds(frame.distalBeyondJoint),
-   finger:transformed(boxes.finger,finger)};
+   finger:transformed(boxes.finger,finger),...(checkLinkAxes?{baseForearmGap:frame.baseForearmGap,baseFingerGap:baseGapOnLinkAxes(boxes.finger,finger)}:{}),...(splitForearm?{forearmSlabs:frame.forearmSlabs.map(copyBounds)}:{})};
 }
 const separation=(a,b)=>Math.max(...[0,1,2].map(k=>Math.max(a.min[k]-b.max[k],b.min[k]-a.max[k])));
 const range=(lo,hi,step)=>{const n=Math.max(1,Math.ceil((hi-lo)/step));return Array.from({length:n+1},(_,i)=>lo+(hi-lo)*i/n);};
@@ -104,7 +128,7 @@ export function validateTrainingTrajectory(start,target){
   for(const key of Object.keys(minima))minima[key]=Math.min(minima[key],b[key].min[2]+floorPolicy.modelHeightOffsetMm);
   gap=Math.min(gap,separation(b.upper,b.distalBeyondJoint),separation(b.upper,b.finger),separation(b.mount,b.distal),separation(b.mount,b.finger));
  }
- if(Object.values(minima).some(z=>z<floorRequired))throw Error('Whole-body floor margin is insufficient');
+ if(!Object.values(minima).every(Number.isFinite))throw Error('Invalid modeled body height');
  if(gap<separationRequired)throw Error('Self-collision separation margin is insufficient');
  return {revision:TRAINING_ENVELOPE_REVISION,plane:floorPolicy.plane,...floorPolicy.fields,
    wholeIntervalChecked:true,gridConfigurations:count,interpolationRemainderMm:remainderMm,

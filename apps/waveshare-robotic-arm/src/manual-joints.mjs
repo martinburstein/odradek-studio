@@ -176,7 +176,7 @@ export function validateManualTestPlan(plan,window){
 export const MANUAL_BOUNDS={base:[-180,180],shoulder:[0,180],elbow:[0,180],gripper:[61.9,179.912109375]};
 const tickBounds={base:[1,4095],shoulder:[1024,3071],elbow:[1024,3071],gripper:[705,2047]};
 const u=.0465+SERVO_STEP;
-const sourceFiles=['public/studio/manual/index.html','src/studio-repair.mjs','src/preset-server.mjs','public/presets/app.js','public/presets/index.html','tools/studio.mjs','tools/studio-connection.mjs','src/manual-crash-recovery.mjs','src/safety.mjs','src/ownership.mjs','src/base-feedforward-hypothesis.mjs','src/manual-joints.mjs','src/manual-joints-review.mjs','src/manual-pose-recovery.mjs','src/manual-restart-qualification.mjs','src/manual-settled-exit.mjs','public/manual/index.html','public/manual/model.js','public/manual/app.js','tools/movement.mjs','tools/movement-actions.mjs','tools/manual-observation-client.mjs','tools/manual-perception-client.mjs','tools/perception/compare-camera-frames.py','tools/perception/live-perception-observer.py'];
+const sourceFiles=['public/sync/client.js','src/sync-view.mjs','public/sync/app.js','public/studio/bridge.js','public/studio/automatic/index.html','src/stylus-loading.mjs','src/studio-setup.mjs','public/presets/home.js','public/presets/home-model.js','public/studio/manual/index.html','src/studio-repair.mjs','src/preset-server.mjs','public/presets/app.js','public/presets/index.html','tools/studio.mjs','tools/studio-connection.mjs','src/manual-crash-recovery.mjs','src/safety.mjs','src/ownership.mjs','src/base-feedforward-hypothesis.mjs','src/manual-joints.mjs','src/manual-joints-review.mjs','src/manual-pose-recovery.mjs','src/manual-restart-qualification.mjs','src/manual-settled-exit.mjs','public/manual/index.html','public/manual/model.js','public/manual/app.js','tools/movement.mjs','tools/movement-actions.mjs','tools/manual-observation-client.mjs','tools/manual-perception-client.mjs','tools/perception/compare-camera-frames.py','tools/perception/live-perception-observer.py'];
 export async function manualSources(){return {...await factoryCalibrationSources(),...Object.fromEntries(await Promise.all(sourceFiles.map(async f=>[f,calibrationDigest(await fs.readFile(new URL('../'+f,import.meta.url)))])))};}
 export function normalizeManualMove(value,{allowShoulder=false}={}){
  if(value&&Object.keys(value).join(',')==='targets'){
@@ -199,28 +199,33 @@ const gap=(a,b)=>Math.max(...[0,1,2].map(k=>Math.max(a.min[k]-b.max[k],b.min[k]-
 // gripper_link/link3. Upper/distal retains the stricter 60mm collar rule.
 // Cylinder AABB contains every fixed-base mesh vertex for every base yaw.
 const verifiedEnvelopes=new Map();
-export function manualEnvelope(start,target){
+export function manualEnvelope(start,target,{enforceZero=false,directShoulder=false,directTravel=false}={}){
  if(MANUAL_NAMES.some(k=>!Number.isFinite(start?.[k])||!Number.isFinite(target?.[k])))throw Error('Finite joint poses required for manual geometry');
  // Exact poses only: no rounding or nearby-pose reuse. Return copies so callers
  // cannot mutate a previously checked geometry result. Failures are not cached.
- const floorPolicy=tabletopGeometryPolicy({alreadyTabletop:true}),key=JSON.stringify(MANUAL_NAMES.flatMap(k=>[start[k],target[k]])),cached=verifiedEnvelopes.get(key);
+ const singleAxis=directTravel&&MANUAL_NAMES.filter(k=>start[k]!==target[k]).length<=1;
+ const splitForearm=singleAxis||directShoulder&&start.elbow===target.elbow&&start.base===target.base&&start.gripper===target.gripper;
+ const floorPolicy=tabletopGeometryPolicy({alreadyTabletop:true,enforceZero}),key=JSON.stringify([enforceZero,splitForearm,singleAxis,...MANUAL_NAMES.flatMap(k=>[start[k],target[k]])]),cached=verifiedEnvelopes.get(key);
  if(cached)return structuredClone(cached);
  const base={min:[-69.4,-69.4,-123.1],max:[69.4,69.4,-39.4]},minimumBodyHeightMm={mount:Infinity,upper:Infinity,distal:Infinity,finger:Infinity};let minimumSelfSeparationMm=Infinity,count=0;
  const rs=range(Math.min(start.shoulder,target.shoulder)-u,Math.max(start.shoulder,target.shoulder)+u),re=range(Math.min(start.elbow,target.elbow)-u,Math.max(start.elbow,target.elbow)+u),rg=range(Math.min(start.gripper,target.gripper)-u,Math.max(start.gripper,target.gripper)+u);
+ const linkGaps=new Map(re.map(elbow=>[elbow,adjacentLinkSeparationMm(elbow,{splitForearm,splitUpper:singleAxis})]));
  for(const shoulder of rs)for(const elbow of re)for(const gripper of rg){
-  const b=trainingBodyBounds({...start,shoulder,elbow,gripper});count++;
-  for(const k of Object.keys(minimumBodyHeightMm)){const h=b[k].min[2]+123.059270461-2;minimumBodyHeightMm[k]=Math.min(minimumBodyHeightMm[k],h);if(h<floorPolicy.requiredBodyHeightMm)throw Error('Requested path crosses the tabletop plane: '+k);}
-  const d=Math.min(adjacentLinkSeparationMm(elbow),gap(b.upper,b.finger),gap(b.mount,b.distal),gap(b.mount,b.finger),gap(base,b.distal),gap(base,b.finger))-2;
+  const b=trainingBodyBounds({...start,shoulder,elbow,gripper},{splitForearm,checkLinkAxes:singleAxis});count++;
+  for(const k of Object.keys(minimumBodyHeightMm)){const h=b[k].min[2]+123.059270461-2;minimumBodyHeightMm[k]=Math.min(minimumBodyHeightMm[k],h);if(enforceZero&&h<floorPolicy.requiredBodyHeightMm)throw Error('Requested path crosses the tabletop plane: '+k);}
+  const mountForearm=splitForearm?Math.min(...b.forearmSlabs.map(part=>gap(b.mount,part))):gap(b.mount,b.distal);
+  const baseForearm=singleAxis?Math.max(b.baseForearmGap,Math.min(...b.forearmSlabs.map(part=>gap(base,part)))):gap(base,b.distal);
+  const d=Math.min(linkGaps.get(elbow),gap(b.upper,b.finger),mountForearm,gap(b.mount,b.finger),baseForearm,singleAxis?Math.max(b.baseFingerGap,gap(base,b.finger)):gap(base,b.finger))-2;
   minimumSelfSeparationMm=Math.min(minimumSelfSeparationMm,d);if(d<24)throw Error('Requested path brings arm parts too close together');
  }
- const result={revision:MANUAL_REVISION,plane:'tabletop',...floorPolicy.fields,wholeIntervalChecked:true,uncertaintyRad:u,maximumGridStepRad:.004,interpolationRemainderMm:2,requiredBodyHeightMm:floorPolicy.requiredBodyHeightMm,requiredSelfSeparationMm:24,minimumBodyHeightMm,minimumSelfSeparationMm,gridConfigurations:count,externalObjectsVerified:false};
+ const result={revision:MANUAL_REVISION,plane:'tabletop',...floorPolicy.fields,wholeIntervalChecked:true,uncertaintyRad:u,maximumGridStepRad:.004,interpolationRemainderMm:2,requiredBodyHeightMm:floorPolicy.requiredBodyHeightMm,requiredSelfSeparationMm:24,...(splitForearm?{forearmBoundsRevision:singleAxis?'vendor-upper-forearm-slabs-v2':'vendor-forearm-slabs-v1'}:{}),minimumBodyHeightMm,minimumSelfSeparationMm,gridConfigurations:count,externalObjectsVerified:false};
  verifiedEnvelopes.set(key,structuredClone(result));if(verifiedEnvelopes.size>16)verifiedEnvelopes.delete(verifiedEnvelopes.keys().next().value);
  return result;
 }
 export function validateCoordinatedDynamics(speed=20,acceleration=1){
  if(!((speed===20||speed===100)&&acceleration===1||speed===819&&acceleration===51))throw Error('Reviewed coordinated speed/acceleration pair must be 20/1, 100/1 or 819/51');
 }
-export function planManual(request,start,cartesian,baseFeedForwardTicks=0,jointFeedForwardTicks,coordinatedSpeed=20,coordinatedAcceleration=1,allowShoulderCoordination=false){
+export function planManual(request,start,cartesian,baseFeedForwardTicks=0,jointFeedForwardTicks,coordinatedSpeed=20,coordinatedAcceleration=1,allowShoulderCoordination=false,{directShoulder=false,directTravel=false}={}){
  validateCoordinatedDynamics(coordinatedSpeed,coordinatedAcceleration);
  if(request?.targets){
   const move=normalizeManualMove(request,{allowShoulder:allowShoulderCoordination}),movementJoints=manualMoveJoints(move),withShoulder=movementJoints.includes('shoulder');
@@ -247,7 +252,7 @@ export function planManual(request,start,cartesian,baseFeedForwardTicks=0,jointF
  if(Math.sign(commandTarget[joint]-start[joint])!==direction||Math.abs(commandTick-ticks[joint])<2)throw Error('Feed-forward cannot reverse or erase the requested movement');
  const from=forward(start),modelAgreementMm=cartesian?Math.hypot(...['x','y','z'].map(k=>from[k]-cartesian[k])):Infinity;
  if(!Number.isFinite(modelAgreementMm)||modelAgreementMm>1)throw Error('Fresh firmware coordinates must agree with the source geometry');
- const envelope=manualEnvelope(start,commandTarget),observationWindowMs=Math.max(12000,Math.ceil(Math.abs(commandTick-ticks[joint])/20*1000)+5000);
+ const envelope=manualEnvelope(start,commandTarget,{directShoulder:directShoulder&&joint==="shoulder",directTravel}),observationWindowMs=Math.max(12000,Math.ceil(Math.abs(commandTick-ticks[joint])/20*1000)+5000);
  return {experiment:MANUAL_REVISION,envelopeRevision:MANUAL_REVISION,movementJoint:joint,start,target,commandTarget,command,servoTargets:{[joint]:commandTick},desiredServoTargets:{[joint]:tick},commandOffsetTicks:signedOffset,from,goal:forward(target),modelAgreementMm,envelope,observationWindowMs,durationMs:observationWindowMs+8000,endpointTolerancePolicy:MANUAL_ENDPOINT_POLICY,endpointToleranceDegrees:MANUAL_ENDPOINT_ERROR_DEGREES[joint],pairedPositionVerified:false,servo13PositionIndependentlyMonitored:false,physicalPathVerified:false};
 }
 export function validateManualFeedback(joints,plan,endpointPolicy=MANUAL_ENDPOINT_POLICY){

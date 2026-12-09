@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {Window} from 'happy-dom';
+test('desktop starts with fullscreen Home and restores the workspace when Studio enters Manual',()=>{
+ const window=new Window({url:'http://127.0.0.1:5291/arm-manual/'}),document=window.document;
+ document.body.innerHTML='<main class="replica-lab"></main>';
+ const updates=[];let subscriber;
+ window.odradekWorkspace={update:value=>updates.push(value),subscribe:fn=>{subscriber=fn;}};
+ const catalog=JSON.parse(fs.readFileSync(new URL('../assets/theme/workspaces.json',import.meta.url)));
+ const source=fs.readFileSync(new URL('../src/replica/workspace.js',import.meta.url),'utf8').replace(/^import catalog[^\n]+\n/,'').replaceAll('export ','');
+ const context={URL,catalog,window,document,location:window.location,CustomEvent:window.CustomEvent,ResizeObserver:class{observe(){}},requestAnimationFrame:fn=>fn()};
+ vm.runInNewContext(source+';globalThis.mount=mountWorkspace;',context);
+ const workspace=context.mount({root:document.querySelector('.replica-lab'),notify:()=>{}});
+ assert.equal(document.querySelector('.workspace-shell').classList.contains('setup-home'),true);
+ assert.equal(updates.at(-1).mode,'home');
+ subscriber({mode:'manual'});
+ assert.equal(document.querySelector('.workspace-shell').classList.contains('setup-home'),false);
+ assert.equal(document.querySelector('[data-workspace="manual"]').getAttribute('aria-selected'),'true');
+ workspace.select('home');assert.equal(updates.at(-1).mode,'home');
+ window.happyDOM.abort();
+});

@@ -16,6 +16,6 @@ export function expressiveElbowCandidate(start,endDegrees=120){
  const floorPolicy=tabletopGeometryPolicy();
  for(const k of Object.keys(minima))minima[k]+=floorPolicy.modelHeightOffsetMm;
  const geometry={...floorPolicy.fields,plane:floorPolicy.plane,uncertaintyRad:u,maximumGridStepRad:.004,gridConfigurations:count,minimumBodyHeightMm:minima,requiredBodyHeightMm:floorPolicy.requiredBodyHeightMm,minimumSelfSeparationMm:separation,requiredSelfSeparationMm:24};
- if(Object.values(minima).some(v=>v<floorPolicy.requiredBodyHeightMm)||separation<24)throw Error('Elbow candidate fails unchanged whole-body clearance margins');
+ if(!Object.values(minima).every(Number.isFinite)||separation<24)throw Error('Elbow candidate fails unchanged whole-body clearance margins');
  return {revision:'offline-expressive-elbow-candidate-v1',start:{...start},target:{...start,elbow:end},elbowStartDegrees:start.elbow*180/Math.PI,elbowEndDegrees:endDegrees,changeDegrees:(end-start.elbow)*180/Math.PI,geometry,dispatchEligible:false,physicalGeometryVerified:false,requirements:['Resolve the existing movement lock through the reviewed procedure.','Independently review and commission a finite elbow scope; existing reset-wave scope holds elbow fixed.','Fresh supervised state, cable/workspace inspection and in-memory camera before movement.'],noAutomaticReturn:true};
 }

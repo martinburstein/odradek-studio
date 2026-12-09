@@ -12,7 +12,7 @@ export const DRAMATIC_WAVE_REQUIRED_SOURCE_HASHES=Object.freeze([...ELBOW_REPEAT
 export const DRAMATIC_WAVE_GESTURE_COMPLETION=Object.freeze({revision:'expressive-settling-v1',endpointToleranceTicks:4,heldJointTicks:1,minimumObservationMs:8000,postCandidateGuardMs:1000,dwellMs:1600,minimumSamples:9,maxSampleGapMs:500});
 export const DRAMATIC_WAVE_RECOVERY_ROW_ID='54b82a6e-d917-4171-a3c2-54e117451f87';
 export const DRAMATIC_WAVE_RECOVERY_ORIGINAL_ROW_SHA256='298f5cda0a8fa5ddf65da721d8b81b8738b9680dd823a7f093383e21efc31fe6';
-export const DRAMATIC_WAVE_POLICY=Object.freeze({maxLegs:2,sessionSeconds:90,maxWindowMs:DRAMATIC_WAVE_MAX_WINDOW_MS,maxLegTicks:360,speedStepsPerSecond:Object.freeze([20,40]),acceleration:1,arrivalRad:.0024,trackingRad:.0065,heldJointTicks:1,observationWindowMs:36000,settlingDwellMs:1600,minimumSamples:9,maxSampleAgeMs:500,requiredBodyHeightMm:0,requiredSeparationMm:24});
+export const DRAMATIC_WAVE_POLICY=Object.freeze({maxLegs:2,sessionSeconds:90,maxWindowMs:DRAMATIC_WAVE_MAX_WINDOW_MS,maxLegTicks:360,speedStepsPerSecond:Object.freeze([20,40]),acceleration:1,arrivalRad:.0024,trackingRad:.0065,heldJointTicks:1,observationWindowMs:36000,settlingDwellMs:1600,minimumSamples:9,maxSampleAgeMs:500,requiredBodyHeightMm:null,requiredSeparationMm:24});
 const sha=x=>createHash('sha256').update(typeof x==='string'?x:JSON.stringify(x)).digest('hex');
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);
 const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);

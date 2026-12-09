@@ -4,3 +4,16 @@
 .console>header{display:flex;margin:0 0 12px;justify-content:flex-end}.console>header>.nameplate{display:none}.console>header>.setup-button{padding:7px 11px;min-height:32px;font-size:10px}.console .edition{display:none}.console .joint-grid{gap:12px}.console .bank-label{font-size:8px}
 .sync-panel,.camera-panel,.setup{border-color:#67371c!important;border-radius:6px!important;background:#150e0f!important}.sync-panel{margin-top:0!important}.plugs{grid-template-columns:1fr 1fr}.plug{min-height:65px!important;border-color:#492719!important;padding:9px!important}.plug strong{font-size:9px!important}.plug p{font-size:10px!important;line-height:1.4!important}.section-head{color:#c08a57!important}.sync-title{margin-top:13px!important}.sync-title h2{font-size:23px!important}.sync-title b{font-size:23px!important}.actions{gap:7px!important}.actions button,.actions a{font-size:10px!important}.camera-stage{max-height:300px}.setup summary{font-size:12px!important}.setup label,.setup p{font-size:11px!important;line-height:1.5!important}.setup{margin-bottom:12px!important}.sync-panel #summary{font-size:12px!important}.pose{flex-wrap:wrap;font-size:10px!important}.camera-panel{margin-top:16px!important}main>footer{font-size:9px!important}
 @media(max-width:580px){.console .joint{padding:13px}.console .joint-grid{grid-template-columns:1fr 1fr}.console .dial{display:none}.console .display{width:100%}.console .joint h2{font-size:18px}.console .target-readout{font-size:29px}.console .joint-controls{grid-template-columns:28px minmax(40px,1fr) 28px}.console .move{grid-column:1/-1}.console .range-caption{display:none}.console .command-bar{flex-wrap:wrap}.console .stop{width:auto}.console .enable-controls{min-width:150px}.console .bank-label{display:none}.console .setup{grid-template-columns:1fr}.plugs{grid-template-columns:1fr}.console .joint-number{font-size:25px}.console .servo{font-size:8px}}
+
+/* Retain the dial alongside its readout in a narrow Studio pane. */
+@media (max-width: 580px) {
+  .console .dial { display: block; flex: 0 0 44px; width: 44px; height: 44px; }
+  .console .dial-face { inset: 6px; }
+  .console .dial-needle { height: 13px; }
+  .console .joint-body { gap: 5px; }
+  .console .display { width: auto; min-width: 0; flex: 1; padding: 6px; }
+  .console .target-readout { font-size: 24px; }
+}
+@media (max-width: 385px) {
+  .console .joint-grid { grid-template-columns: 1fr; }
+}
